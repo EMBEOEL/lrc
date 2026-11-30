@@ -28,6 +28,9 @@ pip install -e .
 pip install -e '.[offline]'
 ```
 
+Für die grafische Oberfläche wird Tk benötigt (bei den meisten Distributionen
+dabei, sonst z. B. unter Debian/Ubuntu: `sudo apt install python3-tk`).
+
 Für die Offline-Übersetzung wird zusätzlich ein Sprachpaket benötigt, z. B.:
 
 ```bash
@@ -55,6 +58,35 @@ Ablauf bei `sync`:
 3. Zeilen werden übersetzt (`--engine auto|api|offline`).
 4. LRC wird geschrieben – jede Übersetzung steht mit gleichem Zeitstempel
    direkt unter der Originalzeile.
+
+### Grafische Oberfläche (Linux)
+
+```bash
+lyricsync-gui
+```
+
+Die GUI bietet:
+
+- **Batch-Verarbeitung**: Ordner mit Audiodateien wählen – jede Datei wird mit
+einer Lyrics-Datei desselben Namens (`song.mp3` + `song.txt`/`song.lrc`)
+verarbeitet, optional inkl. Unterordner.
+- Fortschrittsbalken, Protokoll-Fenster und Abbrechen nach der aktuellen Datei.
+- Optionen: Zielsprache, Quellsprache, Übersetzungs-Engine, Whisper-Modell,
+Zeit-Offset, Ausgabeordner, Vorhandene-LRC-überschreiben.
+- Das Whisper-Modell wird einmal geladen und für die gesamte Wiedergabeliste
+wiederverwendet.
+
+### Batch-Verarbeitung per CLI
+
+```bash
+lyricsync batch /pfad/zum/musikordner
+lyricsync batch /pfad/zum/musikordner -r --lang de --engine offline
+lyricsync batch /pfad/zum/musikordner --output-dir /pfad/zum/lrc --no-overwrite
+```
+
+`batch` sucht im Ordner (mit `-r` auch in Unterordnern) alle Audiodateien und
+verarbeitet jedes Paar aus Audiodatei und Lyrics-Datei desselben Namens.
+Ergebnis-Zusammenfassung am Ende: `X ok, Y Fehler.`
 
 ### Bereits getimtes LRC nur übersetzen
 
