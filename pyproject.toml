@@ -20,6 +20,7 @@ dev = [
 
 [project.scripts]
 lyricsync = "lyricsync.cli:main"
+lyricsync-gui = "lyricsync.gui:main"
 
 [build-system]
 requires = ["hatchling"]
