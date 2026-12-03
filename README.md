@@ -104,6 +104,18 @@ lyricsync gui
 5. **Feinschliff** – Doppelklick bearbeitet eine Zeile, F5 setzt den
    Zeitstempel an die aktuelle Abspielposition, ±0,1 s korrigiert Einzelzeilen,
    *Alle verschieben…* korrigiert einen globalen Offset.
+
+### Manuelle Synchronisation (Sync-Modus)
+
+Für perfekte Ergebnisse von Hand: *Extras → Manuell synchronisieren*
+(F6) oder der Toolbar-Knopf **✋ Manuell syncen**. Die Wiedergabe startet,
+und bei jedem Tastendruck auf die **Leertaste** wird die aktuelle Abspielzeit
+in die ausgewählte Zeile geschrieben und die nächste Zeile ausgewählt.
+**Rücktaste** springt eine Zeile zurück (zum Korrigieren), der
+**Pause-Knopf** pausiert, **Esc** beendet den Modus. Änderungen werden
+automatisch gespeichert.
+
+Datei-Dialoge öffnen standardmäßig im Ordner *Musik* (bzw. *Music*).
 6. **Speichern** – passiert automatisch; Export als LRC/SRT/TXT im Menü.
 
 ### Tastenkürzel
@@ -115,6 +127,7 @@ lyricsync gui
 | `Strg+S` | LRC speichern |
 | `Strg+E` | Zeile bearbeiten |
 | `F5` | Zeit an Abspielposition übernehmen |
+| `F6` | Sync-Modus (manuell synchronisieren) |
 | `F8` | Übersetzen |
 | `F9` | Auto-Sync |
 | `Leertaste` | Wiedergabe/Pause |

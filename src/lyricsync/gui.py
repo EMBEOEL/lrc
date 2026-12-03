@@ -366,6 +366,7 @@ class LyricsSyncApp:
         self._autosave_job: str | None = None
         self._busy = False
         self._highlighted: int | None = None
+        self.tap_mode = False
 
         self._build_menu()
         self._build_toolbar()
@@ -408,6 +409,8 @@ class LyricsSyncApp:
         menubar.add_cascade(label="Bearbeiten", menu=edit_menu)
 
         tools_menu = tk.Menu(menubar, tearoff=0)
+        tools_menu.add_command(label="Manuell synchronisieren (Leertaste)", command=self.toggle_tap_mode, accelerator="F6")
+        tools_menu.add_separator()
         tools_menu.add_command(label="Automatisch synchronisieren", command=self.auto_sync, accelerator="F9")
         tools_menu.add_command(label="Übersetzen (englisch → deutsch)", command=self.translate_lines_action, accelerator="F8")
         tools_menu.add_separator()
@@ -434,6 +437,8 @@ class LyricsSyncApp:
         self.translate_button = ttk.Button(bar, text="Übersetzen", command=self.translate_lines_action)
         self.translate_button.pack(side="left", padx=2)
         ttk.Button(bar, text="Speichern", command=lambda: self.save_lrc(manual=True)).pack(side="left", padx=2)
+        self.tap_button = ttk.Button(bar, text="✋ Manuell syncen", command=self.toggle_tap_mode)
+        self.tap_button.pack(side="left", padx=2)
 
     def _build_main(self) -> None:
         paned = ttk.Panedwindow(self.root, orient="vertical")
@@ -505,17 +510,37 @@ class LyricsSyncApp:
         self.root.bind("<Control-s>", lambda event: (self.save_lrc(manual=True), "break")[1])
         self.root.bind("<Control-e>", lambda event: self.edit_selected())
         self.root.bind("<F5>", lambda event: self.tap_time())
+        self.root.bind("<F6>", lambda event: self.toggle_tap_mode())
         self.root.bind("<F8>", lambda event: self.translate_lines_action())
         self.root.bind("<F9>", lambda event: self.auto_sync())
         self.root.bind("<space>", self._on_space)
+        self.root.bind("<BackSpace>", self._on_backspace)
+        self.root.bind("<Escape>", self._on_escape)
         self.root.bind("<Delete>", lambda event: self.delete_line())
 
     def _on_space(self, event) -> str | None:
+        if self.tap_mode:
+            self.tap_advance()
+            return "break"
         widget = self.root.focus_get()
         if isinstance(widget, (tk.Entry, tk.Text, ttk.Treeview)):
             return None
         self.toggle_play()
         return "break"
+
+    def _on_backspace(self, event) -> str | None:
+        if not self.tap_mode:
+            return None
+        index = self._selected_index()
+        if index is not None and index > 0:
+            self._select_index(index - 1)
+        return "break"
+
+    def _on_escape(self, event) -> str | None:
+        if self.tap_mode:
+            self._end_tap_mode()
+            return "break"
+        return None
 
     # ------------------------------------------------------------------ helpers
 
@@ -588,6 +613,7 @@ class LyricsSyncApp:
     def open_audio(self) -> None:
         path = filedialog.askopenfilename(
             title="Audiodatei öffnen",
+            initialdir=self._music_dir(),
             filetypes=[
                 ("Audiodateien", "*.mp3 *.wav *.flac *.m4a *.ogg *.opus *.aac *.wma"),
                 ("Alle Dateien", "*.*"),
@@ -632,6 +658,7 @@ class LyricsSyncApp:
     def import_lyrics(self) -> None:
         path = filedialog.askopenfilename(
             title="Songtext importieren",
+            initialdir=self._music_dir(),
             filetypes=[("Text/LRC", "*.txt *.lrc"), ("Alle Dateien", "*.*")],
         )
         if not path:
@@ -1080,6 +1107,61 @@ class LyricsSyncApp:
             self._set_status(str(exc))
 
     # --------------------------------------------------------------- playback
+
+    def _music_dir(self) -> str:
+        home = Path.home()
+        for name in ("Musik", "Music", "Musique"):
+            candidate = home / name
+            if candidate.is_dir():
+                return str(candidate)
+        return str(home)
+
+    def toggle_tap_mode(self) -> None:
+        if self.tap_mode:
+            self._end_tap_mode()
+            return
+        if not self.player.loaded:
+            messagebox.showwarning("Hinweis", "Zuerst eine Audiodatei öffnen.")
+            return
+        if not self.lines:
+            messagebox.showwarning("Hinweis", "Zuerst einen Songtext laden (Datei → Songtext laden…).")
+            return
+        self.tap_mode = True
+        self.tap_button.configure(text="⏹ Sync-Modus beenden")
+        self._select_index(0)
+        try:
+            self.player.play(0.0)
+            self.play_button.configure(text="⏸ Pause")
+        except PlaybackError as exc:
+            self._set_status(str(exc))
+        self._set_status(
+            "Sync-Modus: Leertaste = Zeit setzen & nächste Zeile · "
+            "Rücktaste = Zeile zurück · Pause-Knopf = Pause · Esc = beenden"
+        )
+
+    def _end_tap_mode(self) -> None:
+        self.tap_mode = False
+        self.tap_button.configure(text="✋ Manuell syncen")
+        self.player.pause()
+        self.play_button.configure(text="▶ Wiedergabe")
+        self._set_status("Sync-Modus beendet – Zeiten werden gespeichert.")
+        self.schedule_autosave()
+
+    def tap_advance(self) -> None:
+        if not self.lines:
+            return
+        index = self._selected_index()
+        if index is None or index >= len(self.lines):
+            index = 0
+        position = self.player.position()
+        self.lines[index].start = position
+        self.refresh_row(index)
+        self.draw_waveform()
+        self.mark_dirty(f"Zeile {index + 1} auf {format_time_string(position)} gesetzt.")
+        if index + 1 < len(self.lines):
+            self._select_index(index + 1)
+        else:
+            self._set_status("Letzte Zeile gesetzt – Esc beendet den Sync-Modus.")
 
     def toggle_play(self) -> None:
         try:
