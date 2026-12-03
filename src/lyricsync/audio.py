@@ -7,11 +7,14 @@ from pathlib import Path
 import numpy as np
 
 TARGET_RATE = 22050
-FRAME_SIZE = 1024
+FRAME_SIZE = 2048
 HOP_SIZE = 512
 MIN_VOICE_SECONDS = 0.30
 MERGE_GAP_SECONDS = 0.40
 SILENCE_DB = -60.0
+VOCAL_BAND = (300.0, 3500.0)
+VOCAL_EXCESS_DB = 6.0
+FLOOR_SECONDS = 20.0
 
 
 class AudioError(RuntimeError):
@@ -66,31 +69,80 @@ def analyze_voice(path: str | Path, rate: int = TARGET_RATE) -> VoiceAnalysis:
     audio, sr = load_mono(path, rate)
     duration = len(audio) / sr
     if len(audio) < FRAME_SIZE:
-        envelope = np.array([np.sqrt(np.mean(audio ** 2)) if audio.size else 0.0])
-    else:
-        frames = 1 + max((len(audio) - FRAME_SIZE) // HOP_SIZE, 0)
-        windows = np.lib.stride_tricks.as_strided(
-            audio,
-            shape=(frames, FRAME_SIZE),
-            strides=(audio.strides[0] * HOP_SIZE, audio.strides[0]),
+        rms = np.sqrt(np.mean(audio ** 2)) if audio.size else 0.0
+        envelope = np.array([max(rms, 1e-8)])
+        envelope_times = np.array([duration / 2])
+        segments = detect_voice_segments(to_db(envelope), envelope_times)
+        return VoiceAnalysis(
+            duration=duration,
+            envelope=envelope,
+            envelope_times=envelope_times,
+            voice_segments=segments,
         )
-        envelope = np.sqrt(np.mean(windows ** 2, axis=1))
-    envelope_times = (np.arange(len(envelope)) * HOP_SIZE + FRAME_SIZE / 2) / sr
-    segments = detect_voice_segments(to_db(envelope), envelope_times)
+
+    spectrum = _stft(audio)
+    freqs = np.fft.rfftfreq(FRAME_SIZE, 1.0 / sr)
+    mid = _band_energy(spectrum, freqs, *VOCAL_BAND)
+    times = (np.arange(spectrum.shape[0]) * HOP_SIZE + FRAME_SIZE / 2) / sr
+    db = 10.0 * np.log10(np.maximum(mid, 1e-12))
+    floor_window = int(round(FLOOR_SECONDS * sr / HOP_SIZE))
+    floor = _rolling_min(db, floor_window)
+    rough_excess = np.maximum(db - floor, 0.0)
+
+    rough = detect_voice_segments(rough_excess, times, threshold=VOCAL_EXCESS_DB)
+    vocal_mask = np.zeros(times.shape, dtype=bool)
+    for start, end in rough:
+        vocal_mask[(times >= start) & (times <= end)] = True
+    masked_db = np.where(vocal_mask, np.inf, db)
+    bed = _rolling_min(masked_db, floor_window)
+    fallback_bed = float(np.median(db[~vocal_mask])) if (~vocal_mask).any() else float(np.median(db))
+    bed = np.where(np.isfinite(bed), bed, fallback_bed)
+    excess = np.maximum(db - bed, 0.0)
+    segments = detect_voice_segments(excess, times, threshold=VOCAL_EXCESS_DB)
     return VoiceAnalysis(
         duration=duration,
-        envelope=envelope,
-        envelope_times=envelope_times,
+        envelope=excess,
+        envelope_times=times,
         voice_segments=segments,
     )
 
 
-def detect_voice_segments(db: np.ndarray, times: np.ndarray) -> list[tuple[float, float]]:
+def _stft(audio: np.ndarray) -> np.ndarray:
+    window = np.hanning(FRAME_SIZE)
+    frames = 1 + (len(audio) - FRAME_SIZE) // HOP_SIZE
+    strided = np.lib.stride_tricks.as_strided(
+        audio,
+        shape=(frames, FRAME_SIZE),
+        strides=(audio.strides[0] * HOP_SIZE, audio.strides[0]),
+    )
+    return np.fft.rfft(strided * window, axis=1)
+
+
+def _band_energy(spectrum: np.ndarray, freqs: np.ndarray, lo: float, hi: float) -> np.ndarray:
+    mask = (freqs >= lo) & (freqs <= hi)
+    return (np.abs(spectrum[:, mask]) ** 2).sum(axis=1)
+
+
+def _rolling_min(values: np.ndarray, window: int) -> np.ndarray:
+    if values.size == 0:
+        return values
+    window = max(window, 1)
+    if window <= 1 or values.size <= window:
+        return np.full_like(values, values.min())
+    padded = np.concatenate([np.full(window - 1, values[0]), values])
+    windows = np.lib.stride_tricks.sliding_window_view(padded, window)
+    return windows.min(axis=1)
+
+
+def detect_voice_segments(
+    db: np.ndarray, times: np.ndarray, threshold: float | None = None
+) -> list[tuple[float, float]]:
     if db.size == 0:
         return []
-    low = float(np.percentile(db, 25))
-    high = float(np.percentile(db, 95))
-    threshold = low + 0.30 * (high - low)
+    if threshold is None:
+        low = float(np.percentile(db, 25))
+        high = float(np.percentile(db, 95))
+        threshold = low + 0.30 * (high - low)
     active = db > threshold
     segments: list[tuple[float, float]] = []
     start_index: int | None = None

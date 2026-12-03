@@ -61,3 +61,34 @@ def test_to_db_floor():
     rms = np.array([1e-12, 0.5, 1.0])
     db = to_db(rms)
     assert db.min() >= -60.0
+
+
+def _write_wav(path, audio, sr=22050):
+    import wave
+
+    with wave.open(str(path), "wb") as handle:
+        handle.setnchannels(1)
+        handle.setsampwidth(2)
+        handle.setframerate(sr)
+        handle.writeframes((audio * 32767).astype("<i2").tobytes())
+
+
+def test_analyze_voice_ignores_music_and_finds_vocals(tmp_path):
+    from lyricsync.audio import analyze_voice
+
+    sr = 22050
+    t = np.linspace(0, 30, int(sr * 30), endpoint=False)
+    music = 0.35 * np.sin(2 * np.pi * 120 * t) + 0.1 * np.sin(2 * np.pi * 60 * t)
+    vocal = np.zeros_like(t)
+    for start, length in [(5.0, 4.0), (18.0, 5.0)]:
+        index = (t >= start) & (t < start + length)
+        vocal[index] = 0.3 * np.sin(2 * np.pi * 500 * t[index]) + 0.3 * np.sin(2 * np.pi * 900 * t[index])
+    path = tmp_path / "song.wav"
+    _write_wav(path, music + vocal, sr)
+
+    analysis = analyze_voice(path)
+    segments = analysis.voice_segments
+    assert len(segments) == 2, f"erwartet 2 Gesangsabschnitte, erhalten: {segments}"
+    assert segments[0][0] < 6.0 and segments[0][1] > 8.0
+    assert segments[1][0] < 19.0 and segments[1][1] > 22.0
+    assert segments[0][0] > 3.0, "Musik darf nicht als Gesang erkannt werden"
