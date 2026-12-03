@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -138,3 +139,73 @@ def distribute_lines_over_segments(
         for i in range(slots):
             result.append((start + i * slot, start + (i + 1) * slot))
     return result[:count]
+
+
+BREATH_SECONDS = 0.35
+MAX_EXTRA_PAUSE = 1.5
+
+_VOWELS = re.compile(r"[aeiouyäöüáéíóúàèìòùâêîôûæœåø]+")
+
+
+def estimate_line_duration(text: str) -> float:
+    stripped = text.strip()
+    syllables = len(_VOWELS.findall(stripped.lower()))
+    if syllables == 0:
+        words = [word for word in re.split(r"\s+", stripped) if word]
+        syllables = max(len(words), 1)
+    return max(0.9, 0.30 * syllables + 0.4)
+
+
+def align_by_voice(
+    lines: list,
+    segments: list[tuple[float, float]],
+    duration: float,
+) -> list:
+    if not lines:
+        return lines
+    if not segments:
+        slots = distribute_lines_over_segments(len(lines), [], duration)
+        for line, (start, end) in zip(lines, slots):
+            line.start = start
+            line.end = end
+        return lines
+
+    estimates = [estimate_line_duration(line.text) for line in lines]
+    spans = [end - start for start, end in segments]
+    total_voice = sum(spans) or 1.0
+    per_segment = [max(1, round(len(lines) * span / total_voice)) for span in spans]
+    while sum(per_segment) > len(lines):
+        per_segment[per_segment.index(max(per_segment))] -= 1
+    while sum(per_segment) < len(lines):
+        per_segment[per_segment.index(min(per_segment))] += 1
+
+    index = 0
+    for (start, end), group_size in zip(segments, per_segment):
+        if index >= len(lines):
+            break
+        group = lines[index:index + group_size]
+        durations = estimates[index:index + len(group)]
+        index += len(group)
+        segment_length = end - start
+        count = len(group)
+        breath = BREATH_SECONDS if count > 1 else 0.0
+        needed = sum(durations) + breath * (count - 1)
+        if needed > segment_length:
+            scale = segment_length / needed
+            durations = [d * scale for d in durations]
+            breath *= scale
+            spare = 0.0
+        else:
+            spare = min((segment_length - needed) / count, MAX_EXTRA_PAUSE)
+        cursor = start
+        for line, line_duration in zip(group, durations):
+            line.start = round(cursor, 2)
+            line.end = round(cursor + line_duration, 2)
+            cursor += line_duration + breath + spare
+
+    last_end = segments[-1][1]
+    for offset, line in enumerate(lines[index:]):
+        fallback = min(last_end + offset * 3.0, max(duration - 1.0, 0.0))
+        line.start = fallback
+        line.end = fallback + 3.0
+    return lines

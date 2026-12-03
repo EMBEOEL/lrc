@@ -10,7 +10,7 @@ from tkinter import filedialog, messagebox, ttk
 
 from . import __version__
 from . import exporters, fetch, updater, webtranslate
-from .audio import AudioError, VoiceAnalysis, analyze_voice, distribute_lines_over_segments
+from .audio import AudioError, VoiceAnalysis, align_by_voice, analyze_voice
 from .lrc import format_time_string, render
 from .lyrics import has_timestamps, parse_lyrics_text, parse_time_string
 from .model import LyricLine
@@ -743,12 +743,7 @@ class LyricsSyncApp:
 
             align_lines(lines, words, analysis.duration)
         else:
-            slots = distribute_lines_over_segments(
-                len(lines), analysis.voice_segments, analysis.duration
-            )
-            for line, (start, end) in zip(lines, slots):
-                line.start = start
-                line.end = end
+            align_by_voice(lines, analysis.voice_segments, analysis.duration)
         self.queue.put(("lines_ready", lines, f"Automatisch synchronisiert ({method}). LRC gespeichert."))
 
     # ------------------------------------------------------------- translation
