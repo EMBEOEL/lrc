@@ -45,6 +45,30 @@ def _get_json(url: str) -> object:
         return json.loads(response.read().decode("utf-8"))
 
 
+def _translate_google_alt(text: str, target: str, source: str) -> str | None:
+    params = urllib.parse.urlencode(
+        {"client": "dict-chrome-ex", "sl": source, "tl": target, "q": text}
+    )
+    try:
+        data = _get_json(f"https://clients5.google.com/translate_a/t?{params}")
+    except Exception:
+        return None
+    return _parse_alt_response(data)
+
+
+def _parse_alt_response(data: object) -> str | None:
+    if not isinstance(data, list) or not data:
+        return None
+    parts: list[str] = []
+    for item in data:
+        if isinstance(item, str):
+            parts.append(item)
+        elif isinstance(item, list) and item and isinstance(item[0], str):
+            parts.append(item[0])
+    result = " ".join(parts).strip()
+    return result or None
+
+
 def _translate_google(text: str, target: str, source: str) -> str | None:
     params = urllib.parse.urlencode(
         {"client": "gtx", "sl": source, "tl": target, "dt": "t", "q": text}
@@ -91,10 +115,13 @@ def translate_one(text: str, target: str = "de", source: str = "en") -> str | No
     key = (text, target, source)
     if key in _cache:
         return _cache[key]
-    result = _translate_google(text, target, source)
+    result = _translate_google_alt(text, target, source)
+    if not result:
+        result = _translate_google(text, target, source)
     if not result:
         result = _translate_mymemory(text, target, source)
-    _cache[key] = result or None
+    if result:
+        _cache[key] = result
     return result
 
 

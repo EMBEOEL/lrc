@@ -34,7 +34,12 @@ def load_settings() -> dict:
     try:
         return json.loads(SETTINGS_FILE.read_text(encoding="utf-8"))
     except Exception:
-        return {"target_lang": "de", "whisper_model": "small"}
+        return {
+            "target_lang": "de",
+            "whisper_model": "small",
+            "translation_engine": "auto",
+            "auto_translate": True,
+        }
 
 
 def save_settings(settings: dict) -> None:
@@ -303,6 +308,13 @@ class SettingsDialog(tk.Toplevel):
                 anchor="w", padx=20, pady=2
             )
 
+        self.auto_var = tk.BooleanVar(value=settings.get("auto_translate", True))
+        ttk.Checkbutton(
+            self,
+            text="Englische Songs nach Auto-Sync automatisch übersetzen",
+            variable=self.auto_var,
+        ).pack(anchor="w", padx=20, pady=(8, 0))
+
         form = ttk.Frame(self)
         form.pack(fill="x", padx=14, pady=10)
         ttk.Label(form, text="Zielsprache (z. B. de, en, fr):").grid(row=0, column=0, sticky="w", pady=3)
@@ -329,6 +341,7 @@ class SettingsDialog(tk.Toplevel):
     def _save(self) -> None:
         self.on_save({
             "translation_engine": self.engine_var.get(),
+            "auto_translate": self.auto_var.get(),
             "target_lang": self.lang_var.get().strip().lower() or "de",
             "whisper_model": self.model_var.get().strip() or "small",
         })
@@ -399,6 +412,7 @@ class LyricsSyncApp:
         tools_menu.add_command(label="Übersetzen (englisch → deutsch)", command=self.translate_lines_action, accelerator="F8")
         tools_menu.add_separator()
         tools_menu.add_command(label="Einstellungen…", command=self.open_settings)
+        tools_menu.add_command(label="Übersetzung testen (Diagnose)…", command=self.test_translation)
         menubar.add_cascade(label="Extras", menu=tools_menu)
 
         help_menu = tk.Menu(menubar, tearoff=0)
@@ -553,6 +567,8 @@ class LyricsSyncApp:
                     self._set_progress(None)
                     self._set_status("Übersetzung fehlgeschlagen – Details in der Meldung.")
                     messagebox.showwarning("Übersetzung", message[1])
+                elif kind == "test_result":
+                    self._show_test_result(message[1], message[2], message[3])
                 elif kind == "update_info":
                     self._show_update_info(message[1])
                 elif kind == "update_applied":
@@ -665,6 +681,20 @@ class LyricsSyncApp:
         self._set_lines(lines, status)
         if not has_timestamps(lines) and self.analysis is not None:
             self._set_status(status + "  →  Keine Zeitstempel vorhanden: F9 'Auto-Sync' starten.")
+        self.root.after(300, self._maybe_autotranslate)
+
+    def _maybe_autotranslate(self) -> None:
+        if self._busy or not self.lines:
+            return
+        if not self.settings.get("auto_translate", True):
+            return
+        pending = [line for line in self.lines if line.text and not line.translation]
+        if not pending:
+            return
+        if not webtranslate.looks_english(" ".join(line.text for line in pending)):
+            return
+        self.translate_button.state(["disabled"])
+        self._run_worker(self._translate_worker, pending)
 
     def _set_lines(self, lines: list[LyricLine], status: str) -> None:
         self.lines = lines
@@ -753,7 +783,7 @@ class LyricsSyncApp:
             else:
                 from .translate import available_api_engine
 
-                if engine == "auto" and available_api_engine() is not None:
+                if available_api_engine() is not None:
                     results = translate_lines(texts, target=target, source="en", engine="auto")
                     used = "API"
                 else:
@@ -767,6 +797,12 @@ class LyricsSyncApp:
                     )
                     results = [webtranslate.translate_one(text, target, "en") for text in texts]
                     used = "Online (Web-Dienst)"
+                    if engine == "auto" and not any(results):
+                        try:
+                            results = translate_lines(texts, target=target, source="en", engine="offline")
+                            used = "Offline (argos-translate)"
+                        except TranslationError:
+                            pass
         except TranslationError as exc:
             self.queue.put(("translate_failed", self._translation_error_hint("offline", exc)))
             return
@@ -1134,6 +1170,42 @@ class LyricsSyncApp:
             self._set_status("Einstellungen gespeichert.")
 
         SettingsDialog(self.root, self.settings, on_save=save)
+
+    # ------------------------------------------------------- translation diagnostics
+
+    def test_translation(self) -> None:
+        self._set_status("Teste Übersetzungs-Engines …")
+        self._run_worker(self._test_translation_worker)
+
+    def _test_translation_worker(self) -> None:
+        from .translate import available_api_engine
+
+        sample = "I walk a lonely road"
+        target = self.settings.get("target_lang", "de")
+        engine = self.settings.get("translation_engine", "auto")
+        lines: list[str] = []
+        api = available_api_engine()
+        lines.append(f"API-Key gesetzt: {api}" if api else "Kein API-Key gesetzt (MISTRAL_API_KEY / OPENAI_API_KEY)")
+        web = webtranslate.translate_one(sample, target, "en")
+        lines.append(
+            f"Online-Web-Dienst: OK ('{web}')" if web else "Online-Web-Dienst: NICHT erreichbar"
+        )
+        try:
+            offline = translate_lines([sample], target=target, source="en", engine="offline")
+            lines.append(f"Offline (argos-translate): OK ('{offline[0]}')")
+        except Exception as exc:
+            lines.append(f"Offline (argos-translate): nicht verfügbar ({exc})")
+        self.queue.put(("test_result", engine, target, "\n".join(f"• {line}" for line in lines)))
+
+    def _show_test_result(self, engine: str, target: str, details: str) -> None:
+        self._set_status("Übersetzungs-Diagnose abgeschlossen.")
+        self._set_progress(None)
+        messagebox.showinfo(
+            "Übersetzungs-Diagnose",
+            f"Engine-Einstellung: {engine}\nZielsprache: {target}\n\n{details}\n\n"
+            "Tipp: 'Online' funktioniert nur mit Internet; 'Offline' benötigt\n"
+            "argos-translate (siehe Hinweis in den Einstellungen).",
+        )
 
     # ----------------------------------------------------------------- updates
 

@@ -20,11 +20,14 @@ nicht separat synchronisiert).
   Zeitstempeln übernommen. Wenn keine Internetverbindung besteht, kann der
   Text manuell eingegeben oder importiert werden.
 - **Zeilenweise Übersetzung**: Englische Zeilen werden automatisch erkannt und
-  übersetzt (Standard: Deutsch). Übersetzungs-Engines: automatisch eine
-  Chat-API (Mistral/OpenAI, je nach gesetztem API-Key), sonst ein kostenloser
-  Web-Dienst (Google-Endpunkt mit MyMemory-Fallback) oder vollständig offline
-  mit [argos-translate](https://www.argos-translate.com/)
+  übersetzt (Standard: Deutsch) – nach dem Auto-Sync auf Wunsch automatisch.
+  Übersetzungs-Engines (wahlweise in *Extras → Einstellungen*): automatisch
+  eine Chat-API (Mistral/OpenAI, je nach gesetztem API-Key), sonst ein
+  kostenloser Web-Dienst (zwei Google-Endpunkte mit MyMemory-Fallback) oder
+  vollständig offline mit [argos-translate](https://www.argos-translate.com/)
   (`pip install lyricsync[offline]`).
+- **Diagnose**: *Extras → Übersetzung testen* zeigt, welche Engines auf dem
+  aktuellen System funktionieren.
 - **Manuelle Bearbeitung**: Zeiten antippen (F5 an der Abspielposition),
   ±0,1 s verschieben, alle Zeiten gemeinsam verschieben, Zeilen einfügen,
   löschen und bearbeiten.
