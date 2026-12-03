@@ -115,6 +115,11 @@ in die ausgewählte Zeile geschrieben und die nächste Zeile ausgewählt.
 **Pause-Knopf** pausiert, **Esc** beendet den Modus. Änderungen werden
 automatisch gespeichert.
 
+Über das **Tempo**-Feld neben der Zeitanzeige lässt sich die Wiedergabe auf
+75 %, 50 % oder 25 % verlangsamen – ideal im Sync-Modus, um in Ruhe zu tippen.
+Die Abspielposition bleibt dabei stets der echten Songzeit zugeordnet, alle
+gesetzten Zeitstempel stimmen also auch bei verlangsamter Wiedergabe.
+
 Datei-Dialoge öffnen standardmäßig im Ordner *Musik* (bzw. *Music*).
 6. **Speichern** – passiert automatisch; Export als LRC/SRT/TXT im Menü.
 

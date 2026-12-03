@@ -460,6 +460,17 @@ class LyricsSyncApp:
         ttk.Button(transport, text="⏹ Stopp", width=8, command=self.stop_playback).pack(side="left", padx=2)
         self.time_label = ttk.Label(transport, text="00:00.00 / 00:00.00", width=22)
         self.time_label.pack(side="left", padx=10)
+        ttk.Label(transport, text="Tempo:").pack(side="left", padx=(10, 2))
+        self.speed_var = tk.StringVar(value="100 %")
+        self.speed_combo = ttk.Combobox(
+            transport,
+            textvariable=self.speed_var,
+            values=("100 %", "75 %", "50 %", "25 %"),
+            width=6,
+            state="readonly",
+        )
+        self.speed_combo.pack(side="left")
+        self.speed_combo.bind("<<ComboboxSelected>>", self._on_speed_changed)
         self.current_line_label = ttk.Label(transport, text="", foreground="#4fc3f7")
         self.current_line_label.pack(side="left", padx=10)
 
@@ -1162,6 +1173,16 @@ class LyricsSyncApp:
             self._select_index(index + 1)
         else:
             self._set_status("Letzte Zeile gesetzt – Esc beendet den Sync-Modus.")
+
+    SPEEDS = {"100 %": 1.0, "75 %": 0.75, "50 %": 0.5, "25 %": 0.25}
+
+    def _on_speed_changed(self, event=None) -> None:
+        speed = self.SPEEDS.get(self.speed_var.get(), 1.0)
+        self.player.set_speed(speed)
+        self._set_status(
+            f"Wiedergabetempo: {self.speed_var.get()}"
+            + (" – Abspielposition bleibt synchron zur Songzeit." if speed != 1.0 else "")
+        )
 
     def toggle_play(self) -> None:
         try:

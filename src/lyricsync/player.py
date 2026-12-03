@@ -16,6 +16,14 @@ class AudioPlayer:
         self._stream = None
         self._frame = 0
         self._playing = False
+        self._speed = 1.0
+
+    def set_speed(self, speed: float) -> None:
+        self._speed = max(0.05, min(float(speed), 4.0))
+        if self._playing:
+            position = self.position()
+            self.pause()
+            self.play(position)
 
     def load(self, path: str | Path) -> None:
         self.stop()
@@ -76,7 +84,7 @@ class AudioPlayer:
 
         try:
             self._stream = sd.OutputStream(
-                samplerate=rate,
+                samplerate=int(rate * self._speed),
                 channels=1,
                 dtype="float32",
                 callback=callback,
