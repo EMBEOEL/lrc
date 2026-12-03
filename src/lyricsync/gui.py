@@ -367,6 +367,7 @@ class LyricsSyncApp:
         self._busy = False
         self._highlighted: int | None = None
         self.tap_mode = False
+        self._was_playing = False
 
         self._build_menu()
         self._build_toolbar()
@@ -416,6 +417,8 @@ class LyricsSyncApp:
         tools_menu.add_separator()
         tools_menu.add_command(label="Einstellungen…", command=self.open_settings)
         tools_menu.add_command(label="Übersetzung testen (Diagnose)…", command=self.test_translation)
+        tools_menu.add_separator()
+        tools_menu.add_command(label="Nach Updates suchen / App aktualisieren…", command=self.check_updates)
         menubar.add_cascade(label="Extras", menu=tools_menu)
 
         help_menu = tk.Menu(menubar, tearoff=0)
@@ -439,6 +442,7 @@ class LyricsSyncApp:
         ttk.Button(bar, text="Speichern", command=lambda: self.save_lrc(manual=True)).pack(side="left", padx=2)
         self.tap_button = ttk.Button(bar, text="✋ Manuell syncen", command=self.toggle_tap_mode)
         self.tap_button.pack(side="left", padx=2)
+        ttk.Button(bar, text="⟳ Update suchen", command=self.check_updates).pack(side="left", padx=2)
 
     def _build_main(self) -> None:
         paned = ttk.Panedwindow(self.root, orient="vertical")
@@ -447,7 +451,7 @@ class LyricsSyncApp:
         wave_frame = ttk.Frame(paned)
         paned.add(wave_frame, weight=3)
 
-        self.canvas = tk.Canvas(wave_frame, height=180, bg=COLOR_BG, highlightthickness=0)
+        self.canvas = tk.Canvas(wave_frame, height=180, bg=COLOR_BG, highlightthickness=0, takefocus=0)
         self.canvas.pack(fill="both", expand=True, padx=8, pady=(8, 2))
         self.canvas.bind("<Button-1>", self._on_canvas_click)
         self.canvas.bind("<B1-Motion>", self._on_canvas_click)
@@ -468,6 +472,7 @@ class LyricsSyncApp:
             values=("100 %", "75 %", "50 %", "25 %"),
             width=6,
             state="readonly",
+            takefocus=0,
         )
         self.speed_combo.pack(side="left")
         self.speed_combo.bind("<<ComboboxSelected>>", self._on_speed_changed)
@@ -528,13 +533,16 @@ class LyricsSyncApp:
         self.root.bind("<BackSpace>", self._on_backspace)
         self.root.bind("<Escape>", self._on_escape)
         self.root.bind("<Delete>", lambda event: self.delete_line())
+        self.tree.bind("<space>", self._on_space)
+        self.tree.bind("<BackSpace>", self._on_backspace)
+        self.tree.bind("<Escape>", self._on_escape)
 
     def _on_space(self, event) -> str | None:
         if self.tap_mode:
             self.tap_advance()
             return "break"
         widget = self.root.focus_get()
-        if isinstance(widget, (tk.Entry, tk.Text, ttk.Treeview)):
+        if isinstance(widget, (tk.Entry, tk.Text)):
             return None
         self.toggle_play()
         return "break"
@@ -616,6 +624,10 @@ class LyricsSyncApp:
                     self._set_progress(None)
         except queue.Empty:
             pass
+        playing = self.player.playing
+        if self._was_playing and not playing:
+            self.play_button.configure(text="▶ Wiedergabe")
+        self._was_playing = playing
         self._update_playhead()
         self.root.after(100, self._poll)
 
@@ -881,6 +893,7 @@ class LyricsSyncApp:
     def _select_index(self, index: int) -> None:
         if 0 <= index < len(self.lines):
             self.tree.selection_set(str(index))
+            self.tree.focus(str(index))
             self.tree.see(str(index))
 
     def tap_time(self) -> None:
@@ -1060,13 +1073,17 @@ class LyricsSyncApp:
         self.canvas.create_line(width - 1, 0, width - 1, height, fill="#33363d")
 
     def _update_playhead(self) -> None:
+        position = self.player.position()
         if self.analysis is None:
+            if self.player.loaded:
+                self.time_label.configure(
+                    text=f"{format_time_string(position)} / {format_time_string(self.player.duration)}"
+                )
             return
         self.canvas.delete("playhead")
         duration = max(self.analysis.duration, 0.001)
         width = max(self.canvas.winfo_width(), 100)
         height = max(self.canvas.winfo_height(), 100)
-        position = self.player.position()
         x = position / duration * width
         self.canvas.create_line(x, 0, x, height, fill=COLOR_PLAYHEAD, width=2, tags="playhead")
 
@@ -1079,7 +1096,8 @@ class LyricsSyncApp:
             self.current_line_label.configure(text=text)
         else:
             self.current_line_label.configure(text="")
-        self._highlight_current_line(current_index)
+        if not self.tap_mode:
+            self._highlight_current_line(current_index)
 
     def _current_line_index(self, position: float) -> int | None:
         current = None
@@ -1139,9 +1157,17 @@ class LyricsSyncApp:
             return
         self.tap_mode = True
         self.tap_button.configure(text="⏹ Sync-Modus beenden")
-        self._select_index(0)
+        position = self.player.position()
+        if 0.5 < position < max(self.player.duration - 0.5, 0.0):
+            current = self._current_line_index(position)
+            start_index = min((current + 1) if current is not None else 0, len(self.lines) - 1)
+            self._select_index(start_index)
+        else:
+            self._select_index(0)
+            position = 0.0
+        self.root.focus_set()
         try:
-            self.player.play(0.0)
+            self.player.play(position)
             self.play_button.configure(text="⏸ Pause")
         except PlaybackError as exc:
             self._set_status(str(exc))
@@ -1169,6 +1195,7 @@ class LyricsSyncApp:
         self.refresh_row(index)
         self.draw_waveform()
         self.mark_dirty(f"Zeile {index + 1} auf {format_time_string(position)} gesetzt.")
+        self.root.focus_set()
         if index + 1 < len(self.lines):
             self._select_index(index + 1)
         else:
@@ -1178,6 +1205,7 @@ class LyricsSyncApp:
 
     def _on_speed_changed(self, event=None) -> None:
         speed = self.SPEEDS.get(self.speed_var.get(), 1.0)
+        self.root.focus_set()
         self.player.set_speed(speed)
         self._set_status(
             f"Wiedergabetempo: {self.speed_var.get()}"

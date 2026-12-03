@@ -35,8 +35,9 @@ nicht separat synchronisiert).
   der Audiodatei gespeichert; zusätzlich Strg+S und Export-Menü.
 - **Import/Export**: Audiodateien, `.txt`/`.lrc` importieren; als
   **LRC**, **SRT** oder Text exportieren – alles im Menü *Datei*.
-- **Update-Button**: Menü *Hilfe → Nach Updates suchen…* prüft GitHub auf eine
-  neuere Version und installiert das Update auf Knopfdruck.
+- **Update-Button**: Knopf *⟳ Update suchen* in der Werkzeugleiste oder Menü
+  *Hilfe → Nach Updates suchen…* prüft GitHub auf eine neuere Version und
+  installiert das Update auf Knopfdruck.
 - **Offline-fähig**: Analyse, Synchronisation, Wiedergabe, Bearbeitung und
   Speichern laufen komplett lokal; Netz wird nur für Suche/Übersetzung/Updates
   genutzt (mit freundlicher Fehlermeldung, wenn offline).

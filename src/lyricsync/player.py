@@ -82,12 +82,16 @@ class AudioPlayer:
                 outdata[take:, 0] = 0.0
             self._frame += take
 
+        def on_finished():
+            self._playing = False
+
         try:
             self._stream = sd.OutputStream(
                 samplerate=int(rate * self._speed),
                 channels=1,
                 dtype="float32",
                 callback=callback,
+                finished_callback=on_finished,
             )
             self._stream.start()
         except Exception as exc:
