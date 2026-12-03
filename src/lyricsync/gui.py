@@ -6,7 +6,7 @@ import threading
 import tkinter as tk
 import webbrowser
 from pathlib import Path
-from tkinter import filedialog, messagebox, simpledialog, ttk
+from tkinter import filedialog, messagebox, ttk
 
 from . import __version__
 from . import exporters, fetch, updater, webtranslate
@@ -15,7 +15,8 @@ from .lrc import format_time_string, render
 from .lyrics import has_timestamps, parse_lyrics_text, parse_time_string
 from .model import LyricLine
 from .player import AudioPlayer, PlaybackError
-from .translate import translate_lines
+from .translate import TranslationError, translate_lines
+from .webtranslate import WebTranslationError
 
 SETTINGS_DIR = Path.home() / ".lyricsync"
 SETTINGS_FILE = SETTINGS_DIR / "settings.json"
@@ -249,6 +250,91 @@ class ManualLyricsDialog(tk.Toplevel):
         self.destroy()
 
 
+class LoadLyricsDialog(tk.Toplevel):
+    def __init__(self, master, callbacks: dict):
+        super().__init__(master)
+        self.title("Songtext laden – Online oder Offline")
+        self.resizable(False, False)
+        self.transient(master.winfo_toplevel())
+        ttk.Label(
+            self,
+            text="Woher soll der Songtext kommen?",
+            font=("TkDefaultFont", 11, "bold"),
+        ).pack(anchor="w", padx=14, pady=(14, 8))
+        ttk.Label(
+            self,
+            text="Online: Suche den Text automatisch im Internet (lrclib.net).\n"
+                 "Offline: Text aus einer Datei importieren oder selbst eingeben.",
+            justify="left",
+        ).pack(anchor="w", padx=14, pady=(0, 10))
+        ttk.Button(
+            self, text="🌐  Online: Im Internet suchen …",
+            command=callbacks["online"], width=46,
+        ).pack(padx=14, pady=4, fill="x")
+        ttk.Button(
+            self, text="📁  Offline: Songtext-Datei importieren (.txt/.lrc) …",
+            command=callbacks["import"], width=46,
+        ).pack(padx=14, pady=4, fill="x")
+        ttk.Button(
+            self, text="✍  Offline: Songtext manuell eingeben …",
+            command=callbacks["manual"], width=46,
+        ).pack(padx=14, pady=4, fill="x")
+        ttk.Button(self, text="Abbrechen", command=self.destroy, width=46).pack(padx=14, pady=(10, 14), fill="x")
+        self.bind("<Escape>", lambda event: self.destroy())
+
+
+class SettingsDialog(tk.Toplevel):
+    def __init__(self, master, settings: dict, on_save):
+        super().__init__(master)
+        self.title("Einstellungen")
+        self.resizable(False, False)
+        self.transient(master.winfo_toplevel())
+        self.grab_set()
+        self.on_save = on_save
+
+        ttk.Label(self, text="Übersetzungs-Engine:", font=("TkDefaultFont", 10, "bold")).pack(anchor="w", padx=14, pady=(14, 4))
+        self.engine_var = tk.StringVar(value=settings.get("translation_engine", "auto"))
+        for value, label in (
+            ("auto", "Automatisch (API-Key falls gesetzt, sonst Online-Web-Dienst)"),
+            ("online", "Online – kostenloser Web-Dienst (benötigt Internet)"),
+            ("offline", "Offline – argos-translate (lokal, kein Internet)"),
+        ):
+            ttk.Radiobutton(self, text=label, value=value, variable=self.engine_var).pack(
+                anchor="w", padx=20, pady=2
+            )
+
+        form = ttk.Frame(self)
+        form.pack(fill="x", padx=14, pady=10)
+        ttk.Label(form, text="Zielsprache (z. B. de, en, fr):").grid(row=0, column=0, sticky="w", pady=3)
+        self.lang_var = tk.StringVar(value=settings.get("target_lang", "de"))
+        ttk.Entry(form, textvariable=self.lang_var, width=8).grid(row=0, column=1, sticky="w", padx=8)
+        ttk.Label(form, text="Whisper-Modell (tiny … large-v3):").grid(row=1, column=0, sticky="w", pady=3)
+        self.model_var = tk.StringVar(value=settings.get("whisper_model", "small"))
+        ttk.Entry(form, textvariable=self.model_var, width=8).grid(row=1, column=1, sticky="w", padx=8)
+
+        ttk.Label(
+            self,
+            text="Offline-Übersetzung benötigt: pip install lyricsync[offline]\n"
+                 "und ein Sprachpaket, z. B.: argospm install translate-en_de",
+            foreground="#666666",
+            justify="left",
+        ).pack(anchor="w", padx=14, pady=(0, 8))
+
+        buttons = ttk.Frame(self)
+        buttons.pack(fill="x", padx=14, pady=(0, 14))
+        ttk.Button(buttons, text="Speichern", command=self._save).pack(side="right", padx=4)
+        ttk.Button(buttons, text="Abbrechen", command=self.destroy).pack(side="right")
+        self.bind("<Escape>", lambda event: self.destroy())
+
+    def _save(self) -> None:
+        self.on_save({
+            "translation_engine": self.engine_var.get(),
+            "target_lang": self.lang_var.get().strip().lower() or "de",
+            "whisper_model": self.model_var.get().strip() or "small",
+        })
+        self.destroy()
+
+
 class LyricsSyncApp:
     def __init__(self, root: tk.Tk):
         self.root = root
@@ -282,6 +368,7 @@ class LyricsSyncApp:
         file_menu = tk.Menu(menubar, tearoff=0)
         file_menu.add_command(label="Audio öffnen…", command=self.open_audio, accelerator="Strg+O")
         file_menu.add_separator()
+        file_menu.add_command(label="Songtext laden… (Online/Offline)", command=self.load_lyrics_dialog)
         file_menu.add_command(label="Songtext online suchen…", command=self.search_lyrics)
         file_menu.add_command(label="Songtext importieren (.txt/.lrc)…", command=self.import_lyrics, accelerator="Strg+I")
         file_menu.add_command(label="Songtext manuell hinzufügen…", command=self.add_manual_lyrics)
@@ -462,6 +549,10 @@ class LyricsSyncApp:
                     self._after_audio_loaded(message[1], message[2])
                 elif kind == "lines_ready":
                     self._after_lines_ready(message[1], message[2])
+                elif kind == "translate_failed":
+                    self._set_progress(None)
+                    self._set_status("Übersetzung fehlgeschlagen – Details in der Meldung.")
+                    messagebox.showwarning("Übersetzung", message[1])
                 elif kind == "update_info":
                     self._show_update_info(message[1])
                 elif kind == "update_applied":
@@ -541,6 +632,16 @@ class LyricsSyncApp:
 
     def add_manual_lyrics(self) -> None:
         ManualLyricsDialog(self.root, on_apply=lambda lines: self._set_lines(lines, "Manueller Text übernommen"))
+
+    def load_lyrics_dialog(self) -> None:
+        LoadLyricsDialog(
+            self.root,
+            callbacks={
+                "online": self.search_lyrics,
+                "import": self.import_lyrics,
+                "manual": self.add_manual_lyrics,
+            },
+        )
 
     def search_lyrics(self) -> None:
         duration = self.analysis.duration if self.analysis else self.player.duration
@@ -641,31 +742,64 @@ class LyricsSyncApp:
 
     def _translate_worker(self, pending: list[LyricLine]) -> None:
         target = self.settings.get("target_lang", "de")
+        engine = self.settings.get("translation_engine", "auto")
         texts = [line.text for line in pending]
-        self.queue.put(("status", f"Übersetze {len(texts)} Zeilen ({target}) …"))
+        self.queue.put(("status", f"Übersetze {len(texts)} Zeilen ({target}, Engine: {engine}) …"))
+        used = engine
         try:
-            from .translate import available_api_engine
-
-            if available_api_engine() is not None:
-                results = translate_lines(texts, target=target, source="en", engine="auto")
-                for line, translation in zip(pending, results):
-                    line.translation = translation
+            if engine == "offline":
+                results = translate_lines(texts, target=target, source="en", engine="offline")
+                used = "Offline (argos-translate)"
             else:
-                webtranslate.translate_web(
-                    texts,
-                    target=target,
-                    source="en",
-                    progress=lambda done, total: self.queue.put(
-                        ("progress", done / total, f"Übersetze Zeile {done}/{total} …")
-                    ),
-                )
-                for line in pending:
-                    line.translation = webtranslate.translate_one(line.text, target, "en")
-        except Exception as exc:
-            self.queue.put(("status", f"Übersetzung nicht möglich ({exc}) – die App funktioniert auch offline."))
+                from .translate import available_api_engine
+
+                if engine == "auto" and available_api_engine() is not None:
+                    results = translate_lines(texts, target=target, source="en", engine="auto")
+                    used = "API"
+                else:
+                    webtranslate.translate_web(
+                        texts,
+                        target=target,
+                        source="en",
+                        progress=lambda done, total: self.queue.put(
+                            ("progress", done / total, f"Übersetze Zeile {done}/{total} …")
+                        ),
+                    )
+                    results = [webtranslate.translate_one(text, target, "en") for text in texts]
+                    used = "Online (Web-Dienst)"
+        except TranslationError as exc:
+            self.queue.put(("translate_failed", self._translation_error_hint("offline", exc)))
             return
+        except WebTranslationError:
+            self.queue.put(("translate_failed", "Übersetzung abgebrochen."))
+            return
+        except Exception as exc:
+            self.queue.put(("translate_failed", self._translation_error_hint(engine, exc)))
+            return
+        for line, translation in zip(pending, results):
+            if translation:
+                line.translation = translation
         translated = sum(1 for line in pending if line.translation)
-        self.queue.put(("lines_ready", self.lines, f"{translated} Zeilen übersetzt und unter der jeweiligen Zeile gespeichert."))
+        if translated == 0:
+            self.queue.put(("translate_failed", self._translation_error_hint(engine, "alle Zeilen fehlgeschlagen")))
+            return
+        self.queue.put(("lines_ready", self.lines, f"{translated}/{len(pending)} Zeilen übersetzt ({used}). LRC gespeichert."))
+
+    @staticmethod
+    def _translation_error_hint(engine: str, reason: object) -> str:
+        if engine == "offline":
+            return (
+                f"Offline-Übersetzung fehlgeschlagen ({reason}).\n\n"
+                "Lösung: argos-translate installieren –\n"
+                "  pip install lyricsync[offline]\n"
+                "  argospm install translate-en_de\n"
+                "oder in den Einstellungen auf 'Online' umstellen."
+            )
+        return (
+            f"Online-Übersetzung fehlgeschlagen ({reason}).\n\n"
+            "Lösung: Internetverbindung prüfen – oder in den\n"
+            "Einstellungen (Extras → Einstellungen) auf 'Offline' umstellen."
+        )
 
     # ----------------------------------------------------------------- editing
 
@@ -994,24 +1128,12 @@ class LyricsSyncApp:
     # --------------------------------------------------------------- settings
 
     def open_settings(self) -> None:
-        target = simpledialog.askstring(
-            "Einstellungen",
-            "Zielsprache der Übersetzung (z. B. de, en, fr):",
-            initialvalue=self.settings.get("target_lang", "de"),
-            parent=self.root,
-        )
-        if target:
-            self.settings["target_lang"] = target.strip().lower() or "de"
-        model = simpledialog.askstring(
-            "Einstellungen",
-            "Whisper-Modell (tiny, base, small, medium, large-v3):",
-            initialvalue=self.settings.get("whisper_model", "small"),
-            parent=self.root,
-        )
-        if model:
-            self.settings["whisper_model"] = model.strip() or "small"
-        save_settings(self.settings)
-        self._set_status("Einstellungen gespeichert.")
+        def save(new_settings: dict) -> None:
+            self.settings.update(new_settings)
+            save_settings(self.settings)
+            self._set_status("Einstellungen gespeichert.")
+
+        SettingsDialog(self.root, self.settings, on_save=save)
 
     # ----------------------------------------------------------------- updates
 

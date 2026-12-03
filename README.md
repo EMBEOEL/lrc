@@ -40,6 +40,19 @@ nicht separat synchronisiert).
 
 ## Installation
 
+### Ein-Klick-Installation (empfohlen, Linux)
+
+```bash
+sudo apt install -y python3-venv python3-tk python3-pip libportaudio2
+git clone https://github.com/EMBEOEL/lrc && cd lrc
+bash install.sh
+```
+
+Danach startet die App über den Menüeintrag **LyricSync** im
+Anwendungsmenü – oder jederzeit über `./start.sh` im Projektordner.
+
+### Manuelle Installation
+
 **Linux (Debian/Ubuntu):** zuerst Systempakete installieren:
 
 ```bash

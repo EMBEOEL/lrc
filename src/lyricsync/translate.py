@@ -48,7 +48,7 @@ def resolve_engine(engine: str) -> str:
         return found
     if engine == "offline":
         return "offline"
-    if engine == "web":
+    if engine in ("web", "online"):
         return "web"
     found = available_api_engine()
     if found is not None:

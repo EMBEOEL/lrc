@@ -49,15 +49,19 @@ def _translate_google(text: str, target: str, source: str) -> str | None:
     params = urllib.parse.urlencode(
         {"client": "gtx", "sl": source, "tl": target, "dt": "t", "q": text}
     )
-    try:
-        data = _get_json(f"{GOOGLE_URL}?{params}")
-    except Exception:
-        return None
-    try:
-        segments = data[0]
-        return "".join(part[0] for part in segments if part and part[0])
-    except (TypeError, IndexError, KeyError):
-        return None
+    for host in ("translate.googleapis.com", "translate.google.com"):
+        try:
+            data = _get_json(f"https://{host}/translate_a/single?{params}")
+        except Exception:
+            continue
+        try:
+            segments = data[0]
+            result = "".join(part[0] for part in segments if part and part[0])
+            if result:
+                return result
+        except (TypeError, IndexError, KeyError):
+            continue
+    return None
 
 
 def _translate_mymemory(text: str, target: str, source: str) -> str | None:
