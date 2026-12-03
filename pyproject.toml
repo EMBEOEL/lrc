@@ -1,13 +1,15 @@
 [project]
 name = "lyricsync"
-version = "0.1.0"
-description = "Aligns existing audio files with existing lyrics and appends a line-by-line translation, outputting an LRC file."
+version = "0.2.0"
+description = "Aligns existing audio files with existing lyrics, detects vocals, appends a line-by-line translation, and outputs an LRC file - CLI and GUI."
 readme = "README.md"
 requires-python = ">=3.9"
 license = { text = "MIT" }
 dependencies = [
     "faster-whisper>=1.0",
     "av>=11,<16",
+    "numpy>=1.24",
+    "sounddevice>=0.4",
 ]
 
 [project.optional-dependencies]
@@ -20,6 +22,7 @@ dev = [
 
 [project.scripts]
 lyricsync = "lyricsync.cli:main"
+lyricsync-gui = "lyricsync.gui:main"
 
 [build-system]
 requires = ["hatchling"]

@@ -36,9 +36,13 @@ def _is_noise(text: str) -> bool:
 
 
 def parse_lyrics(path: str | Path) -> list[LyricLine]:
-    raw = Path(path).read_text(encoding="utf-8", errors="replace").splitlines()
+    raw = Path(path).read_text(encoding="utf-8", errors="replace")
+    return parse_lyrics_text(raw)
+
+
+def parse_lyrics_text(raw: str) -> list[LyricLine]:
     lines: list[LyricLine] = []
-    for entry in raw:
+    for entry in raw.splitlines():
         plain, stamps = _strip_timestamps(entry)
         if not plain:
             continue
@@ -46,7 +50,16 @@ def parse_lyrics(path: str | Path) -> list[LyricLine]:
             continue
         if stamps:
             for stamp in stamps:
-                lines.append(LyricLine(text=plain, start=stamp, end=None))
+                previous = lines[-1] if lines else None
+                if (
+                    previous is not None
+                    and previous.start == stamp
+                    and previous.translation is None
+                    and len(stamps) == 1
+                ):
+                    previous.translation = plain
+                else:
+                    lines.append(LyricLine(text=plain, start=stamp, end=None))
         else:
             lines.append(LyricLine(text=plain))
     return lines
@@ -54,3 +67,23 @@ def parse_lyrics(path: str | Path) -> list[LyricLine]:
 
 def has_timestamps(lines: list[LyricLine]) -> bool:
     return all(line.start is not None for line in lines) and bool(lines)
+
+
+def parse_time_string(value: str) -> float | None:
+    value = value.strip().strip("[]")
+    if not value:
+        return None
+    match = re.fullmatch(r"(\d+):([0-5]?\d)(?:[.:](\d+))?", value)
+    if match is None:
+        try:
+            seconds = float(value)
+        except ValueError:
+            return None
+        return max(seconds, 0.0)
+    minutes = int(match.group(1))
+    seconds = int(match.group(2))
+    fraction = match.group(3)
+    total = minutes * 60 + seconds
+    if fraction:
+        total += float("0." + fraction)
+    return float(total)

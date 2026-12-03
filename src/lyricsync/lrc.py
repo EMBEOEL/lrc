@@ -11,6 +11,11 @@ def format_timestamp(seconds: float) -> str:
     return f"[{minutes:02d}:{secs:02d}.{hundredths:02d}]"
 
 
+def format_time_string(seconds: float) -> str:
+    stamp = format_timestamp(seconds)
+    return stamp[1:-1]
+
+
 def render(
     lines: list[LyricLine],
     title: str | None = None,
