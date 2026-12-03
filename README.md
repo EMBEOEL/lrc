@@ -55,6 +55,16 @@ bash install.sh
 Danach startet die App über den Menüeintrag **LyricSync** im
 Anwendungsmenü – oder jederzeit über `./start.sh` im Projektordner.
 
+### Fehlersuche: App startet nicht über den Menü-Button
+
+1. Im Terminal im Projektordner `bash start.sh` ausführen – dort sieht man
+   den Fehler direkt. Alle Startausgaben landen zusätzlich in
+   `~/.lyricsync-start.log` (auch beim Start über den Menü-Button).
+2. Falls die Meldung `tkinter fehlt` kommt: `sudo apt install python3-tk`.
+3. Falls der Menüeintrag fehlt oder ins Leere läuft: `bash install.sh`
+   erneut ausführen – er schreibt `~/.local/share/applications/lyricsync.desktop`
+   neu und aktualisiert die Menü-Datenbank.
+
 ### Manuelle Installation
 
 **Linux (Debian/Ubuntu):** zuerst Systempakete installieren:
