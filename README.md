@@ -40,13 +40,26 @@ nicht separat synchronisiert).
 
 ## Installation
 
+**Linux (Debian/Ubuntu):** zuerst Systempakete installieren:
+
 ```bash
-python -m venv .venv
+sudo apt install -y python3-venv python3-tk python3-pip libportaudio2
+```
+
+Dann:
+
+```bash
+git clone https://github.com/EMBEOEL/lrc && cd lrc
+python3 -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -e .
 # optional für Offline-Übersetzung ohne API-Key:
 pip install -e '.[offline]'
 ```
+
+Hinweis: `source .venv/bin/activate` muss in jeder neuen Terminalsitzung
+erneut ausgeführt werden, bevor `lyricsync-gui` gestartet wird. Alternativ
+direkt `.venv/bin/lyricsync-gui` aufrufen.
 
 Für maximale Synchronisations-Präzision empfiehlt sich `faster-whisper`
 (ist Standard-Abhängigkeit). Ohne funktionierende Audioausgabe bitte die
