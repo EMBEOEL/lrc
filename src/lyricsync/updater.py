@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import io
 import json
+import re
 import shutil
 import tempfile
 import urllib.request
@@ -100,11 +101,51 @@ def _local_sha(app_root: Path) -> str | None:
     return None
 
 
+def _extract_version(text: str) -> str | None:
+    match = re.search(r'^version\s*=\s*["\']([^"\']+)["\']', text, re.MULTILINE)
+    return match.group(1) if match else None
+
+
+def _read_version(path: Path) -> str | None:
+    try:
+        return _extract_version(path.read_text(encoding="utf-8", errors="replace"))
+    except OSError:
+        return None
+
+
+def fetch_remote_version() -> str | None:
+    url = f"https://raw.githubusercontent.com/{REPO}/{BRANCH}/pyproject.toml"
+    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+    try:
+        with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
+            return _extract_version(response.read().decode("utf-8", "replace"))
+    except Exception:
+        return None
+
+
+def is_newer(remote_version: str | None, local_version: str) -> bool:
+    remote = _version_tuple(remote_version or "")
+    local = _version_tuple(local_version)
+    if remote is None or local is None:
+        return False
+    return remote > local
+
+
 def check_for_update(app_root: Path | None = None) -> UpdateInfo:
     app_root = Path(app_root) if app_root else _guess_app_root()
     remote_sha = get_remote_sha()
     release_tag = get_latest_release_tag()
     local_version = _version_tuple(__version__)
+    remote_pyproject = fetch_remote_version()
+    if not is_newer(remote_pyproject, __version__):
+        return UpdateInfo(
+            available=False,
+            detail=(
+                f"Du verwendest bereits die aktuelle Version (v{__version__}). "
+                "Ein Downgrade wird nicht installiert."
+            ),
+            remote_sha=remote_sha,
+        )
     if release_tag and local_version is not None:
         remote_version = _version_tuple(release_tag)
         if remote_version is not None and remote_version > local_version:
@@ -129,16 +170,20 @@ def check_for_update(app_root: Path | None = None) -> UpdateInfo:
     return UpdateInfo(available=False, detail="Du verwendest bereits die aktuelle Version.")
 
 
-def apply_update(app_root: Path | None = None, log=None) -> str:
-    app_root = Path(app_root) if app_root else _guess_app_root()
-    remote_sha = get_remote_sha()
+def _download_zipball() -> bytes:
     url = f"https://codeload.github.com/{REPO}/zip/refs/heads/{BRANCH}"
     request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
     try:
         with urllib.request.urlopen(request, timeout=120) as response:
-            payload = response.read()
+            return response.read()
     except Exception as exc:
         raise UpdateError(f"Download fehlgeschlagen: {exc}") from exc
+
+
+def apply_update(app_root: Path | None = None, log=None) -> str:
+    app_root = Path(app_root) if app_root else _guess_app_root()
+    remote_sha = get_remote_sha()
+    payload = _download_zipball()
 
     def say(message: str) -> None:
         if log is not None:
@@ -155,6 +200,13 @@ def apply_update(app_root: Path | None = None, log=None) -> str:
         if not extracted:
             raise UpdateError("Archiv enthält keine Dateien")
         source_root = extracted[0]
+        remote_version = _read_version(source_root / "pyproject.toml")
+        if not is_newer(remote_version, __version__):
+            raise UpdateError(
+                "Update abgelehnt: Die Quelle ist nicht neuer als die "
+                f"Installation (Quelle: v{remote_version or 'unbekannt'}, "
+                f"installiert: v{__version__}). Es wurde nichts verändert."
+            )
         for relative in ("src/lyricsync", "pyproject.toml", "README.md", "tests"):
             origin = source_root / relative
             if not origin.exists():
