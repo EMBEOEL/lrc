@@ -1,3 +1,4 @@
+# LyricSync – Copyright © by eMBeOeL 2026. Alle Rechte vorbehalten.
 from __future__ import annotations
 
 import argparse
@@ -104,13 +105,16 @@ def build_parser() -> argparse.ArgumentParser:
     )
     sub = parser.add_subparsers(dest="command", required=True)
 
+    gui = sub.add_parser("gui", help="Grafische Oberflche starten")
+    gui.set_defaults(func=lambda args: __import__("lyricsync.gui", fromlist=["main"]).main())
+
     sync = sub.add_parser("sync", help="Audio + Lyrics -> LRC mit Zeitstempeln und bersetzung")
     sync.add_argument("audio", help="Audiodatei (mp3, wav, flac, m4a, ...)")
     sync.add_argument("lyrics", help="Textdatei mit Liedtext (.txt oder .lrc)")
     sync.add_argument("-o", "--output", help="Ausgabe-LRC (Standard: neben der Audiodatei)")
     sync.add_argument("--lang", default="de", help="Zielsprache der bersetzung (Standard: de)")
     sync.add_argument("--source", default="en", help="Quellsprache (Standard: en)")
-    sync.add_argument("--engine", default="auto", choices=["auto", "api", "offline"], help="bersetzungsmaschine")
+    sync.add_argument("--engine", default="auto", choices=["auto", "api", "offline", "web", "online"], help="bersetzungsmaschine")
     sync.add_argument("--model", default="small", help="Whisper-Modell (tiny, base, small, medium, large-v3)")
     sync.add_argument("--device", default="auto", help="Gerät: cpu oder cuda")
     sync.add_argument("--compute-type", default=None, help="z. B. int8, float16")
@@ -125,7 +129,7 @@ def build_parser() -> argparse.ArgumentParser:
     translate.add_argument("-o", "--output", help="Ausgabe-LRC")
     translate.add_argument("--lang", default="de", help="Zielsprache der bersetzung (Standard: de)")
     translate.add_argument("--source", default="en", help="Quellsprache (Standard: en)")
-    translate.add_argument("--engine", default="auto", choices=["auto", "api", "offline"], help="bersetzungsmaschine")
+    translate.add_argument("--engine", default="auto", choices=["auto", "api", "offline", "web", "online"], help="bersetzungsmaschine")
     translate.add_argument("--offset", type=float, default=0.0, help="Verschiebung aller Zeitstempel in Sekunden")
     translate.add_argument("--title", default=None, help="Titel-Metadatum [ti:]")
     translate.set_defaults(func=cmd_translate)

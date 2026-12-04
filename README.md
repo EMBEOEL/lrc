@@ -1,66 +1,166 @@
-# lyricsync
+# LyricSync
 
-Eine Kommandozeilen-App, die vorhandene Audiodateien automatisch mit vorhandenen
-Liedtexten synchronisiert (Zeilen-Ausrichtung per Whisper-Wortzeitstempel) und den
-Text zeilenweise übersetzt. Die übersetzte Zeile steht in der LRC-Ausgabe direkt
-unter der Originalzeile (gleicher Zeitstempel).
+Copyright © by eMBeOeL 2026. Alle Rechte vorbehalten.
+
+Eine Python-App, die Audiodateien automatisch mit Liedtexten synchronisiert und
+eine LRC-Datei erzeugt – mit grafischer Oberfläche, Wiedergabe, Wellenform,
+manueller Feinbearbeitung und zeilenweiser Übersetzung. Die übersetzte Zeile
+steht in der LRC-Ausgabe direkt unter der Originalzeile (gleicher Zeitstempel,
+nicht separat synchronisiert).
 
 ## Features
 
-- **Automatische Synchronisation**: Liedtext (.txt oder .lrc) wird über eine
+- **Grafische Oberfläche** (`lyricsync-gui`): Wellenform mit markierten
+  Gesangsabschnitten, Abspielkopf, Klick zum Spulen, Zeilentabelle mit
+  Start/Ende/Text/Übersetzung.
+- **Automatische Synchronisation**: Liedtext (.txt oder .lrc) wird per
   Wort-für-Wort-Transkription (faster-whisper) per Fuzzy-Matching auf die
-  Audiodatei ausgerichtet.
-- **Zeilenweise Übersetzung**: Englische Zeilen werden übersetzt (Standard: Deutsch,
-  Zielsprache frei wählbar via `--lang`).
-- **Zwei Übersetzungs-Engines**: Automatisch eine Chat-API (Mistral oder OpenAI,
-  je nach gesetztem API-Key) verwenden, sonst offline mit
-  [argos-translate](https://www.argos-translate.com/) (`pip install lyricsync[offline]`).
-- **LRC-Ausgabe** inklusive `[ti:]`/`[ar:]`-Metadaten.
-- Bereits getimte `.lrc`-Eingaben werden ohne erneute Ausrichtung übernommen.
+  Audiodatei ausgerichtet. Ohne Whisper erkennt die App Gesangsabschnitte per
+  Sprachaktivitäts-Analyse und verteilt die Zeilen automatisch darauf.
+- **Songtext online suchen**: Suche über [lrclib.net](https://lrclib.net) –
+  nach Interpret/Titel oder frei. Bereits synchronisierte Liedtexte werden mit
+  Zeitstempeln übernommen. Wenn keine Internetverbindung besteht, kann der
+  Text manuell eingegeben oder importiert werden.
+- **Zeilenweise Übersetzung**: Englische Zeilen werden automatisch erkannt und
+  übersetzt (Standard: Deutsch) – nach dem Auto-Sync auf Wunsch automatisch.
+  Übersetzungs-Engines (wahlweise in *Extras → Einstellungen*): automatisch
+  eine Chat-API (Mistral/OpenAI, je nach gesetztem API-Key), sonst ein
+  kostenloser Web-Dienst (zwei Google-Endpunkte mit MyMemory-Fallback) oder
+  vollständig offline mit [argos-translate](https://www.argos-translate.com/)
+  (`pip install lyricsync[offline]`).
+- **Diagnose**: *Extras → Übersetzung testen* zeigt, welche Engines auf dem
+  aktuellen System funktionieren.
+- **Manuelle Bearbeitung**: Zeiten antippen (F5 an der Abspielposition),
+  ±0,1 s verschieben, alle Zeiten gemeinsam verschieben, Zeilen einfügen,
+  löschen und bearbeiten.
+- **Automatisches Speichern**: Änderungen werden automatisch als `.lrc` neben
+  der Audiodatei gespeichert; zusätzlich Strg+S und Export-Menü.
+- **Import/Export**: Audiodateien, `.txt`/`.lrc` importieren; als
+  **LRC**, **SRT** oder Text exportieren – alles im Menü *Datei*.
+- **Update-Button**: Knopf *⟳ Update suchen* in der Werkzeugleiste oder Menü
+  *Hilfe → Nach Updates suchen…* prüft GitHub auf eine neuere Version und
+  installiert das Update auf Knopfdruck.
+- **Offline-fähig**: Analyse, Synchronisation, Wiedergabe, Bearbeitung und
+  Speichern laufen komplett lokal; Netz wird nur für Suche/Übersetzung/Updates
+  genutzt (mit freundlicher Fehlermeldung, wenn offline).
 
 ## Installation
 
+### Ein-Klick-Installation (empfohlen, Linux)
+
 ```bash
-python -m venv .venv
-source .venv/bin/activate
+sudo apt install -y python3-venv python3-tk python3-pip libportaudio2
+git clone https://github.com/EMBEOEL/lrc && cd lrc
+bash install.sh
+```
+
+Danach startet die App über den Menüeintrag **LyricSync** im
+Anwendungsmenü – oder jederzeit über `./start.sh` im Projektordner.
+
+### Fehlersuche: App startet nicht über den Menü-Button
+
+1. Im Terminal im Projektordner `bash start.sh` ausführen – dort sieht man
+   den Fehler direkt. Alle Startausgaben landen zusätzlich in
+   `~/.lyricsync-start.log` (auch beim Start über den Menü-Button).
+2. Falls die Meldung `tkinter fehlt` kommt: `sudo apt install python3-tk`.
+3. Falls der Menüeintrag fehlt oder ins Leere läuft: `bash install.sh`
+   erneut ausführen – er schreibt `~/.local/share/applications/lyricsync.desktop`
+   neu und aktualisiert die Menü-Datenbank.
+
+### Manuelle Installation
+
+**Linux (Debian/Ubuntu):** zuerst Systempakete installieren:
+
+```bash
+sudo apt install -y python3-venv python3-tk python3-pip libportaudio2
+```
+
+Dann:
+
+```bash
+git clone https://github.com/EMBEOEL/lrc && cd lrc
+python3 -m venv .venv
+source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -e .
 # optional für Offline-Übersetzung ohne API-Key:
 pip install -e '.[offline]'
 ```
 
-Für die Offline-Übersetzung wird zusätzlich ein Sprachpaket benötigt, z. B.:
+Hinweis: `source .venv/bin/activate` muss in jeder neuen Terminalsitzung
+erneut ausgeführt werden, bevor `lyricsync-gui` gestartet wird. Alternativ
+direkt `.venv/bin/lyricsync-gui` aufrufen.
+
+Für maximale Synchronisations-Präzision empfiehlt sich `faster-whisper`
+(ist Standard-Abhängigkeit). Ohne funktionierende Audioausgabe bitte die
+PortAudio-Installation prüfen (`pip install sounddevice`).
+
+## GUI starten
 
 ```bash
-argospm install translate-en_de
+lyricsync-gui
+# oder
+python -m lyricsync.gui
+# oder über die CLI
+lyricsync gui
 ```
 
-## Verwendung
+### Bedienung (GUI)
 
-### Audio + Lyrics synchronisieren und übersetzen
+1. **Audio öffnen** – Wellenform und Gesangsabschnitte werden angezeigt.
+2. **Songtext laden** – über *Datei → Songtext online suchen…* (lrclib.net),
+   *Songtext importieren* (.txt/.lrc) oder *manuell hinzufügen*. Ist bereits
+   eine `song.lrc` neben der Audiodatei, wird sie automatisch geladen.
+3. **▶ Auto-Sync** (F9) – zeilenweise Zeitstempel werden automatisch
+   erzeugt (Whisper-Wortzeiten, sonst Sprachaktivitäts-Erkennung).
+4. **Übersetzen** (F8) – englische Zeilen werden übersetzt und unter der
+   jeweiligen Zeile abgelegt (ohne eigene Synchronisation).
+5. **Feinschliff** – Doppelklick bearbeitet eine Zeile, F5 setzt den
+   Zeitstempel an die aktuelle Abspielposition, ±0,1 s korrigiert Einzelzeilen,
+   *Alle verschieben…* korrigiert einen globalen Offset.
+
+### Manuelle Synchronisation (Sync-Modus)
+
+Für perfekte Ergebnisse von Hand: *Extras → Manuell synchronisieren*
+(F6) oder der Toolbar-Knopf **✋ Manuell syncen**. Die Wiedergabe startet,
+und bei jedem Tastendruck auf die **Leertaste** wird die aktuelle Abspielzeit
+in die ausgewählte Zeile geschrieben und die nächste Zeile ausgewählt.
+**Rücktaste** springt eine Zeile zurück (zum Korrigieren), der
+**Pause-Knopf** pausiert, **Esc** beendet den Modus. Änderungen werden
+automatisch gespeichert.
+
+Über das **Tempo**-Feld neben der Zeitanzeige lässt sich die Wiedergabe auf
+75 %, 50 % oder 25 % verlangsamen – ideal im Sync-Modus, um in Ruhe zu tippen.
+Die Abspielposition bleibt dabei stets der echten Songzeit zugeordnet, alle
+gesetzten Zeitstempel stimmen also auch bei verlangsamter Wiedergabe.
+
+Datei-Dialoge öffnen standardmäßig im Ordner *Musik* (bzw. *Music*).
+6. **Speichern** – passiert automatisch; Export als LRC/SRT/TXT im Menü.
+
+### Tastenkürzel
+
+| Taste | Aktion |
+| --- | --- |
+| `Strg+O` | Audio öffnen |
+| `Strg+I` | Songtext importieren |
+| `Strg+S` | LRC speichern |
+| `Strg+E` | Zeile bearbeiten |
+| `F5` | Zeit an Abspielposition übernehmen |
+| `F6` | Sync-Modus (manuell synchronisieren) |
+| `F8` | Übersetzen |
+| `F9` | Auto-Sync |
+| `Leertaste` | Wiedergabe/Pause |
+| `Entf` | Zeile löschen |
+
+## CLI
+
+Die Kommandozeile bleibt vollständig nutzbar:
 
 ```bash
-lyricsync sync song.mp3 lyrics.txt
-# -> song.lrc
-
+lyricsync sync song.mp3 lyrics.txt          # -> song.lrc
 lyricsync sync song.mp3 lyrics.txt -o song.lrc --lang de --model small
 lyricsync sync song.flac lyrics.lrc --lang fr --engine offline
-```
-
-Ablauf bei `sync`:
-
-1. Audiodatei wird mit faster-whisper transkribiert (Wortzeitstempel).
-2. Jede Textzeile wird per Fuzzy-Matching (monotone, globale Token-Ausrichtung)
-   auf die transkribierten Worte gemappt; Zeilen ohne Treffer werden zwischen
-   den Nachbarzeilen interpoliert.
-3. Zeilen werden übersetzt (`--engine auto|api|offline`).
-4. LRC wird geschrieben – jede Übersetzung steht mit gleichem Zeitstempel
-   direkt unter der Originalzeile.
-
-### Bereits getimtes LRC nur übersetzen
-
-```bash
-lyricsync translate song.lrc --lang de
-# -> song.de.lrc
+lyricsync translate song.lrc --lang de      # bereits getimtes LRC übersetzen
+lyricsync gui                               # GUI starten
 ```
 
 ### Optionen (Auszug)
@@ -68,9 +168,9 @@ lyricsync translate song.lrc --lang de
 | Option | Bedeutung |
 | --- | --- |
 | `-o, --output` | Ausgabedatei (Standard: neben der Audiodatei) |
-| `--lang` | Zielsprache (Standard: `de`) |
+| `--lang` | Zielsprache der Übersetzung (Standard: `de`) |
 | `--source` | Quellsprache (Standard: `en`) |
-| `--engine` | `auto` (API falls Key gesetzt, sonst offline), `api`, `offline` |
+| `--engine` | `auto` (API falls Key gesetzt, sonst Web/Offline), `api`, `web`, `offline` |
 | `--model` | Whisper-Modell: `tiny`, `base`, `small`, `medium`, `large-v3` (Standard: `small`) |
 | `--device` | `cpu` oder `cuda` |
 | `--offset` | Alle Zeitstempel in Sekunden verschieben (z. B. `0.5` oder `-0.3`) |
@@ -79,10 +179,12 @@ lyricsync translate song.lrc --lang de
 
 ## Übersetzungs-Engines
 
-- **API** (empfohlen, beste Qualität): Setze `MISTRAL_API_KEY` oder
-  `OPENAI_API_KEY` in der Umgebung. Alle Zeilen werden in einem Request mit
-  Nummerierung übersetzt, damit die Zeilenzuordnung erhalten bleibt.
-- **Offline**: argos-translate, keine Keys, läuft lokal. Installation siehe oben.
+- **API** (beste Qualität): Setze `MISTRAL_API_KEY` oder `OPENAI_API_KEY`.
+  Alle Zeilen werden in einem Request mit Nummerierung übersetzt.
+- **Web** (Standard ohne API-Key): kostenloser Google-Übersetzungs-Endpunkt,
+  Fallback MyMemory. Benötigt Internet.
+- **Offline**: argos-translate, keine Keys, läuft lokal. Installation siehe
+  oben; zusätzlich Sprachpaket, z. B. `argospm install translate-en_de`.
 
 ## Ausgabeformat
 
@@ -103,3 +205,12 @@ lyricsync translate song.lrc --lang de
 pip install -e '.[dev]'
 pytest
 ```
+
+## Urheberrecht
+
+Copyright © by eMBeOeL 2026. Alle Rechte vorbehalten.
+
+Die App und ihr Quellcode sind kopiergeschützt (siehe `LICENSE`): Vervielfältigung,
+Verbreitung oder Weitergabe – auch auszugsweise – nur mit schriftlicher
+Zustimmung des Urhebers. Die mit der App erzeugten LRC-, SRT- und TXT-Dateien
+gehören den jeweiligen Nutzern.
