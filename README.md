@@ -1,5 +1,7 @@
 # LyricSync
 
+Copyright © by eMBeOeL 2026. Alle Rechte vorbehalten.
+
 Eine Python-App, die Audiodateien automatisch mit Liedtexten synchronisiert und
 eine LRC-Datei erzeugt – mit grafischer Oberfläche, Wiedergabe, Wellenform,
 manueller Feinbearbeitung und zeilenweiser Übersetzung. Die übersetzte Zeile
@@ -203,3 +205,12 @@ lyricsync gui                               # GUI starten
 pip install -e '.[dev]'
 pytest
 ```
+
+## Urheberrecht
+
+Copyright © by eMBeOeL 2026. Alle Rechte vorbehalten.
+
+Die App und ihr Quellcode sind kopiergeschützt (siehe `LICENSE`): Vervielfältigung,
+Verbreitung oder Weitergabe – auch auszugsweise – nur mit schriftlicher
+Zustimmung des Urhebers. Die mit der App erzeugten LRC-, SRT- und TXT-Dateien
+gehören den jeweiligen Nutzern.

@@ -1,3 +1,4 @@
+# LyricSync – Copyright © by eMBeOeL 2026. Alle Rechte vorbehalten.
 from __future__ import annotations
 
 from pathlib import Path

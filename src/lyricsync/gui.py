@@ -1,5 +1,7 @@
+# LyricSync – Copyright © by eMBeOeL 2026. Alle Rechte vorbehalten.
 from __future__ import annotations
 
+import datetime
 import json
 import queue
 import threading
@@ -21,6 +23,7 @@ from .webtranslate import WebTranslationError
 SETTINGS_DIR = Path.home() / ".lyricsync"
 SETTINGS_FILE = SETTINGS_DIR / "settings.json"
 APP_URL = f"https://github.com/{updater.REPO}"
+CURRENT_YEAR = datetime.date.today().year
 
 COLOR_BG = "#1e1f24"
 COLOR_WAVE = "#4fc3f7"
@@ -351,7 +354,7 @@ class SettingsDialog(tk.Toplevel):
 class LyricsSyncApp:
     def __init__(self, root: tk.Tk):
         self.root = root
-        root.title(f"LyricSync {__version__} – Audio & Liedtext → LRC")
+        root.title(f"LyricSync {__version__} – Audio & Liedtext → LRC · © by eMBeOeL {CURRENT_YEAR}")
         root.geometry("1100x720")
         root.minsize(860, 560)
 
@@ -1373,6 +1376,7 @@ class LyricsSyncApp:
             "Automatische Erkennung von Gesangsabschnitten und Wortzeiten (Whisper),\n"
             "zeilenweise Übersetzung englischer Texte, manuelle Feinbearbeitung,\n"
             "Import/Export (LRC, SRT, TXT) und Update-Prüfung im Menü 'Hilfe'.\n\n"
+            f"Copyright © by eMBeOeL {CURRENT_YEAR}. Alle Rechte vorbehalten.\n\n"
             + APP_URL,
         )
 
