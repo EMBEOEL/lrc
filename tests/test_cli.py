@@ -65,3 +65,72 @@ def test_cmd_translate_without_translations_writes_no_file(tmp_path, monkeypatch
     assert exit_code == 0
     assert out.exists()
     assert not (tmp_path / "song.de.txt").exists()
+
+
+def _clear_args(**overrides):
+    defaults = dict(file="", lang="de", empty=False, dry_run=False)
+    defaults.update(overrides)
+    return argparse.Namespace(**defaults)
+
+
+def test_cmd_clear_deletes_lrc_and_translation_files(tmp_path):
+    lrc = tmp_path / "song.lrc"
+    lrc.write_text("[00:10.00] Hello world\n", encoding="utf-8")
+    translation = tmp_path / "song.de.txt"
+    translation.write_text("Hallo Welt\n", encoding="utf-8")
+    other = tmp_path / "other.lrc"
+    other.write_text("[00:10.00] Keep me\n", encoding="utf-8")
+
+    exit_code = cli.cmd_clear(_clear_args(file=str(lrc)))
+
+    assert exit_code == 0
+    assert not lrc.exists()
+    assert not translation.exists()
+    assert other.exists()
+
+
+def test_cmd_clear_with_lang_lrc_deletes_base_translation(tmp_path):
+    lrc = tmp_path / "song.de.lrc"
+    lrc.write_text("[00:10.00] Hallo Welt\n", encoding="utf-8")
+    translation = tmp_path / "song.de.txt"
+    translation.write_text("Hallo Welt\n", encoding="utf-8")
+
+    exit_code = cli.cmd_clear(_clear_args(file=str(lrc)))
+
+    assert exit_code == 0
+    assert not lrc.exists()
+    assert not translation.exists()
+
+
+def test_cmd_clear_empty_truncates_instead_of_deleting(tmp_path):
+    lrc = tmp_path / "song.lrc"
+    lrc.write_text("[00:10.00] Hello world\n", encoding="utf-8")
+    translation = tmp_path / "song.de.txt"
+    translation.write_text("Hallo Welt\n", encoding="utf-8")
+
+    exit_code = cli.cmd_clear(_clear_args(file=str(lrc), empty=True))
+
+    assert exit_code == 0
+    assert lrc.exists() and lrc.read_text(encoding="utf-8") == ""
+    assert translation.exists() and translation.read_text(encoding="utf-8") == ""
+
+
+def test_cmd_clear_dry_run_keeps_files(tmp_path, capsys):
+    lrc = tmp_path / "song.lrc"
+    lrc.write_text("[00:10.00] Hello world\n", encoding="utf-8")
+    translation = tmp_path / "song.de.txt"
+    translation.write_text("Hallo Welt\n", encoding="utf-8")
+
+    exit_code = cli.cmd_clear(_clear_args(file=str(lrc), dry_run=True))
+
+    assert exit_code == 0
+    assert lrc.exists()
+    assert translation.exists()
+    listed = capsys.readouterr().out
+    assert str(lrc) in listed
+    assert str(translation) in listed
+
+
+def test_cmd_clear_missing_file_returns_error(tmp_path):
+    exit_code = cli.cmd_clear(_clear_args(file=str(tmp_path / "missing.lrc")))
+    assert exit_code == 1

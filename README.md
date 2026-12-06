@@ -67,6 +67,16 @@ lyricsync translate song.lrc --lang de
 # -> song.de.lrc
 ```
 
+### LRC samt Übersetzung auf einen Schlag löschen
+
+```bash
+lyricsync clear song.lrc
+# löscht song.lrc und die zugehörigen Übersetzungs-Dateien (z. B. song.de.txt)
+
+lyricsync clear song.lrc --empty     # Dateien leeren, statt sie zu löschen
+lyricsync clear song.lrc --dry-run   # nur anzeigen, was gelöscht würde
+```
+
 ### Optionen (Auszug)
 
 | Option | Bedeutung |
