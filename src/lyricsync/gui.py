@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import datetime
 import json
+import os
 import queue
 import threading
 import tkinter as tk
@@ -51,6 +52,12 @@ def save_settings(settings: dict) -> None:
         SETTINGS_FILE.write_text(json.dumps(settings, ensure_ascii=False, indent=2), encoding="utf-8")
     except Exception:
         pass
+
+
+def apply_api_key_settings(settings: dict) -> None:
+    key = (settings.get("deepl_api_key") or "").strip()
+    if key:
+        os.environ["DEEPL_API_KEY"] = key
 
 
 class LineEditDialog(tk.Toplevel):
@@ -327,6 +334,18 @@ class SettingsDialog(tk.Toplevel):
         ttk.Label(form, text="Whisper-Modell (tiny … large-v3):").grid(row=1, column=0, sticky="w", pady=3)
         self.model_var = tk.StringVar(value=settings.get("whisper_model", "small"))
         ttk.Entry(form, textvariable=self.model_var, width=8).grid(row=1, column=1, sticky="w", padx=8)
+        ttk.Label(form, text="DeepL API-Key (optional):").grid(row=2, column=0, sticky="w", pady=3)
+        self.deepl_key_var = tk.StringVar(value=settings.get("deepl_api_key", ""))
+        ttk.Entry(form, textvariable=self.deepl_key_var, width=24, show="*").grid(
+            row=2, column=1, sticky="w", padx=8
+        )
+        ttk.Label(
+            self,
+            text="Mit DeepL-API-Key werden die Zeilen mit DeepL übersetzt "
+            "(einstellbar unter https://www.deepl.com/pro-api).",
+            wraplength=420,
+            justify="left",
+        ).pack(anchor="w", padx=20, pady=(6, 0))
 
         ttk.Label(
             self,
@@ -348,6 +367,7 @@ class SettingsDialog(tk.Toplevel):
             "auto_translate": self.auto_var.get(),
             "target_lang": self.lang_var.get().strip().lower() or "de",
             "whisper_model": self.model_var.get().strip() or "small",
+            "deepl_api_key": self.deepl_key_var.get().strip(),
         })
         self.destroy()
 
@@ -360,6 +380,7 @@ class LyricsSyncApp:
         root.minsize(860, 560)
 
         self.settings = load_settings()
+        apply_api_key_settings(self.settings)
         self.lines: list[LyricLine] = []
         self.audio_path: Path | None = None
         self.lrc_path: Path | None = None
@@ -1322,6 +1343,7 @@ class LyricsSyncApp:
         def save(new_settings: dict) -> None:
             self.settings.update(new_settings)
             save_settings(self.settings)
+            apply_api_key_settings(self.settings)
             self._set_status("Einstellungen gespeichert.")
 
         SettingsDialog(self.root, self.settings, on_save=save)
