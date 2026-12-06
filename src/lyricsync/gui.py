@@ -303,7 +303,8 @@ class SettingsDialog(tk.Toplevel):
         ttk.Label(self, text="Übersetzungs-Engine:", font=("TkDefaultFont", 10, "bold")).pack(anchor="w", padx=14, pady=(14, 4))
         self.engine_var = tk.StringVar(value=settings.get("translation_engine", "auto"))
         for value, label in (
-            ("auto", "Automatisch (API-Key falls gesetzt, sonst Online-Web-Dienst)"),
+            ("auto", "Automatisch (DeepL/API-Key falls gesetzt, sonst Online-Web-Dienst)"),
+            ("deepl", "DeepL – beste Qualität (benötigt DEEPL_API_KEY)"),
             ("online", "Online – kostenloser Web-Dienst (benötigt Internet)"),
             ("offline", "Offline – argos-translate (lokal, kein Internet)"),
         ):
@@ -829,6 +830,9 @@ class LyricsSyncApp:
             if engine == "offline":
                 results = translate_lines(texts, target=target, source="en", engine="offline")
                 used = "Offline (argos-translate)"
+            elif engine == "deepl":
+                results = translate_lines(texts, target=target, source="en", engine="deepl")
+                used = "DeepL"
             else:
                 from .translate import available_api_engine
 
@@ -853,7 +857,7 @@ class LyricsSyncApp:
                         except TranslationError:
                             pass
         except TranslationError as exc:
-            self.queue.put(("translate_failed", self._translation_error_hint("offline", exc)))
+            self.queue.put(("translate_failed", self._translation_error_hint(engine, exc)))
             return
         except WebTranslationError:
             self.queue.put(("translate_failed", "Übersetzung abgebrochen."))
@@ -872,6 +876,13 @@ class LyricsSyncApp:
 
     @staticmethod
     def _translation_error_hint(engine: str, reason: object) -> str:
+        if engine == "deepl":
+            return (
+                f"DeepL-Übersetzung fehlgeschlagen ({reason}).\n\n"
+                "Lösung: DEEPL_API_KEY in der Umgebung setzen, z. B. in ~/.bashrc:\n"
+                "  export DEEPL_API_KEY=IhrKey\n"
+                "oder in den Einstellungen (Extras → Einstellungen) eine andere Engine wählen."
+            )
         if engine == "offline":
             return (
                 f"Offline-Übersetzung fehlgeschlagen ({reason}).\n\n"
@@ -1329,7 +1340,7 @@ class LyricsSyncApp:
         engine = self.settings.get("translation_engine", "auto")
         lines: list[str] = []
         api = available_api_engine()
-        lines.append(f"API-Key gesetzt: {api}" if api else "Kein API-Key gesetzt (MISTRAL_API_KEY / OPENAI_API_KEY)")
+        lines.append(f"API-Key gesetzt: {api}" if api else "Kein API-Key gesetzt (DEEPL_API_KEY / MISTRAL_API_KEY / OPENAI_API_KEY)")
         web = webtranslate.translate_one(sample, target, "en")
         lines.append(
             f"Online-Web-Dienst: OK ('{web}')" if web else "Online-Web-Dienst: NICHT erreichbar"

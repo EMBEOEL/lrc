@@ -24,15 +24,17 @@ nicht separat synchronisiert).
 - **Zeilenweise Übersetzung**: Englische Zeilen werden automatisch erkannt und
   übersetzt (Standard: Deutsch) – nach dem Auto-Sync auf Wunsch automatisch.
   Übersetzungs-Engines (wahlweise in *Extras → Einstellungen*): automatisch
-  eine Chat-API (Mistral/OpenAI, je nach gesetztem API-Key), sonst ein
+  **DeepL**, Mistral/OpenAI (je nach gesetztem API-Key), sonst ein
   kostenloser Web-Dienst (zwei Google-Endpunkte mit MyMemory-Fallback) oder
   vollständig offline mit [argos-translate](https://www.argos-translate.com/)
-  (`pip install lyricsync[offline]`).
+  (`pip install lyricsync[offline]`). Die API-Engines übersetzen idiomatisch
+  und frei statt Wort für Wort.
 - **Diagnose**: *Extras → Übersetzung testen* zeigt, welche Engines auf dem
   aktuellen System funktionieren.
 - **Manuelle Bearbeitung**: Zeiten antippen (F5 an der Abspielposition),
   ±0,1 s verschieben, alle Zeiten gemeinsam verschieben, Zeilen einfügen,
-  löschen und bearbeiten.
+  löschen und bearbeiten – oder den gesamten Text inklusive Übersetzung auf
+  einen Schlag löschen (*Bearbeiten → Gesamten Text löschen…*).
 - **Automatisches Speichern**: Änderungen werden automatisch als `.lrc` neben
   der Audiodatei gespeichert; zusätzlich Strg+S und Export-Menü.
 - **Import/Export**: Audiodateien, `.txt`/`.lrc` importieren; als
@@ -163,6 +165,16 @@ lyricsync translate song.lrc --lang de      # bereits getimtes LRC übersetzen
 lyricsync gui                               # GUI starten
 ```
 
+### LRC samt Übersetzung auf einen Schlag löschen
+
+```bash
+lyricsync clear song.lrc
+# löscht song.lrc und die zugehörigen Übersetzungs-Dateien (z. B. song.de.txt)
+
+lyricsync clear song.lrc --empty     # Dateien leeren, statt sie zu löschen
+lyricsync clear song.lrc --dry-run   # nur anzeigen, was gelöscht würde
+```
+
 ### Optionen (Auszug)
 
 | Option | Bedeutung |
@@ -170,7 +182,8 @@ lyricsync gui                               # GUI starten
 | `-o, --output` | Ausgabedatei (Standard: neben der Audiodatei) |
 | `--lang` | Zielsprache der Übersetzung (Standard: `de`) |
 | `--source` | Quellsprache (Standard: `en`) |
-| `--engine` | `auto` (API falls Key gesetzt, sonst Web/Offline), `api`, `web`, `offline` |
+| `--engine` | `auto` (DeepL/API-Key falls gesetzt, sonst Web/Offline), `api`, `deepl`, `web`, `offline` |
+| `--translation-output` | Pfad der Übersetzungs-Datei (Standard: automatisch, z. B. `song.de.txt` neben der LRC) |
 | `--model` | Whisper-Modell: `tiny`, `base`, `small`, `medium`, `large-v3` (Standard: `small`) |
 | `--device` | `cpu` oder `cuda` |
 | `--offset` | Alle Zeitstempel in Sekunden verschieben (z. B. `0.5` oder `-0.3`) |
@@ -179,12 +192,24 @@ lyricsync gui                               # GUI starten
 
 ## Übersetzungs-Engines
 
-- **API** (beste Qualität): Setze `MISTRAL_API_KEY` oder `OPENAI_API_KEY`.
-  Alle Zeilen werden in einem Request mit Nummerierung übersetzt.
+- **DeepL** (empfohlen, beste Qualität auf Deutsch): Setze `DEEPL_API_KEY` in
+  der Umgebung. Free-Keys (`...:fx`) nutzen automatisch den Free-Endpoint,
+  Pro-Keys den Pro-Endpoint. Bei `--engine auto` hat DeepL Vorrang.
+- **API**: Setze `MISTRAL_API_KEY` oder `OPENAI_API_KEY` in der Umgebung. Alle
+  Zeilen werden in einem Request mit Nummerierung übersetzt, damit die
+  Zeilenzuordnung erhalten bleibt.
 - **Web** (Standard ohne API-Key): kostenloser Google-Übersetzungs-Endpunkt,
   Fallback MyMemory. Benötigt Internet.
 - **Offline**: argos-translate, keine Keys, läuft lokal. Installation siehe
   oben; zusätzlich Sprachpaket, z. B. `argospm install translate-en_de`.
+  Übersetzt wörtlicher als DeepL und die API-Engines.
+
+Beispiel mit DeepL:
+
+```bash
+export DEEPL_API_KEY=...
+lyricsync sync song.mp3 lyrics.txt --engine deepl
+```
 
 ## Ausgabeformat
 
@@ -197,6 +222,13 @@ lyricsync gui                               # GUI starten
 [00:12.35] Ich gehe eine einsame Straße
 [00:15.20] The only one that I have ever known
 [00:15.20] Der einzige, den ich je gekannt habe
+```
+
+Zusätzlich entsteht `song.de.txt` mit nur den übersetzten Zeilen:
+
+```text
+Ich gehe eine einsame Straße
+Der einzige, den ich je gekannt habe
 ```
 
 ## Tests
