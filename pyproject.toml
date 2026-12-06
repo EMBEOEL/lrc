@@ -1,6 +1,6 @@
 [project]
 name = "lyricsync"
-version = "0.2.0"
+dynamic = ["version"]
 description = "Aligns existing audio files with existing lyrics, detects vocals, appends a line-by-line translation, and outputs an LRC file - CLI and GUI."
 readme = "README.md"
 license-files = ["LICENSE"]
@@ -32,6 +32,9 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/lyricsync"]
+
+[tool.hatch.version]
+path = "src/lyricsync/__init__.py"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

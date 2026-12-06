@@ -103,8 +103,8 @@ def _local_sha(app_root: Path) -> str | None:
 
 
 def _extract_version(text: str) -> str | None:
-    match = re.search(r'^version\s*=\s*["\']([^"\']+)["\']', text, re.MULTILINE)
-    return match.group(1) if match else None
+    match = re.search(r'^(__)?version(__)?\s*=\s*["\']([^"\']+)["\']', text, re.MULTILINE)
+    return match.group(3) if match else None
 
 
 def _read_version(path: Path) -> str | None:
@@ -115,7 +115,7 @@ def _read_version(path: Path) -> str | None:
 
 
 def fetch_remote_version() -> str | None:
-    url = f"https://raw.githubusercontent.com/{REPO}/{BRANCH}/pyproject.toml"
+    url = f"https://raw.githubusercontent.com/{REPO}/{BRANCH}/src/lyricsync/__init__.py"
     request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
     try:
         with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
@@ -201,7 +201,7 @@ def apply_update(app_root: Path | None = None, log=None) -> str:
         if not extracted:
             raise UpdateError("Archiv enthält keine Dateien")
         source_root = extracted[0]
-        remote_version = _read_version(source_root / "pyproject.toml")
+        remote_version = _read_version(source_root / "src" / "lyricsync" / "__init__.py")
         if not is_newer(remote_version, __version__):
             raise UpdateError(
                 "Update abgelehnt: Die Quelle ist nicht neuer als die "
