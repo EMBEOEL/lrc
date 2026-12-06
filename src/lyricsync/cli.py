@@ -121,6 +121,34 @@ def cmd_translate(args) -> int:
     return 0
 
 
+def cmd_clear(args) -> int:
+    path = Path(args.file)
+    if not path.exists():
+        print(f"Fehler: Datei nicht gefunden: {path}", file=sys.stderr)
+        return 1
+    stem = path.stem
+    lang_suffix = f".{args.lang}"
+    if stem.endswith(lang_suffix):
+        stem = stem[: -len(lang_suffix)]
+    targets = [path]
+    if path.suffix == ".lrc":
+        siblings = sorted(path.parent.glob(f"{path.stem}.[a-z][a-z].txt"))
+        siblings += sorted(path.parent.glob(f"{stem}.[a-z][a-z].txt"))
+        targets.extend(p for p in dict.fromkeys(siblings) if p != path)
+    if args.dry_run:
+        for target in targets:
+            print(target)
+        return 0
+    for target in targets:
+        if args.empty:
+            target.write_text("", encoding="utf-8")
+            print(f"Geleert: {target}", file=sys.stderr)
+        else:
+            target.unlink()
+            print(f"Gelscht: {target}", file=sys.stderr)
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="lyricsync",
@@ -155,6 +183,13 @@ def build_parser() -> argparse.ArgumentParser:
     translate.add_argument("--title", default=None, help="Titel-Metadatum [ti:]")
     translate.add_argument("--translation-output", default=None, help="Pfad der bersetzungs-Datei (Standard: song.de.txt neben der LRC)")
     translate.set_defaults(func=cmd_translate)
+
+    clear = sub.add_parser("clear", help="LRC samt zugehriger bersetzungs-Dateien auf einen Schlag lschen oder leeren")
+    clear.add_argument("file", help="LRC-Datei (oder bersetzungs-Datei), die gelscht werden soll")
+    clear.add_argument("--lang", default="de", help="Sprachkrzel der bersetzungs-Dateien (Standard: de)")
+    clear.add_argument("--empty", action="store_true", help="Dateien leeren, statt sie zu lschen")
+    clear.add_argument("--dry-run", action="store_true", help="Nur anzeigen, was gelscht werden wrde")
+    clear.set_defaults(func=cmd_clear)
 
     return parser
 
