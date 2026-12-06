@@ -17,6 +17,8 @@ unter der Originalzeile (gleicher Zeitstempel).
   [argos-translate](https://www.argos-translate.com/) (`pip install lyricsync[offline]`).
 - **Übersetzungsqualität**: Die API-Engines übersetzen idiomatisch und frei
   statt Wort für Wort.
+- **Übersetzung als eigene Datei**: Neben der LRC wird automatisch eine
+  Textdatei nur mit den übersetzten Zeilen gespeichert (z. B. `song.de.txt`).
 - **LRC-Ausgabe** inklusive `[ti:]`/`[ar:]`-Metadaten.
 - Bereits getimte `.lrc`-Eingaben werden ohne erneute Ausrichtung übernommen.
 
@@ -73,7 +75,7 @@ lyricsync translate song.lrc --lang de
 | `--lang` | Zielsprache (Standard: `de`) |
 | `--source` | Quellsprache (Standard: `en`) |
 | `--engine` | `auto` (DeepL/Mistral/OpenAI falls Key gesetzt, sonst offline), `api`, `deepl`, `offline` |
-| `--translation-output` | Zusätzliche Datei nur mit den übersetzten Zeilen (z. B. `song.de.txt`) |
+| `--translation-output` | Pfad der Übersetzungs-Datei (Standard: automatisch, z. B. `song.de.txt` neben der LRC) |
 | `--model` | Whisper-Modell: `tiny`, `base`, `small`, `medium`, `large-v3` (Standard: `small`) |
 | `--device` | `cpu` oder `cuda` |
 | `--offset` | Alle Zeitstempel in Sekunden verschieben (z. B. `0.5` oder `-0.3`) |
@@ -109,6 +111,13 @@ lyricsync sync song.mp3 lyrics.txt --engine deepl
 [00:12.35] Ich gehe eine einsame Straße
 [00:15.20] The only one that I have ever known
 [00:15.20] Der einzige, den ich je gekannt habe
+```
+
+Zusätzlich entsteht `song.de.txt` mit nur den übersetzten Zeilen:
+
+```text
+Ich gehe eine einsame Straße
+Der einzige, den ich je gekannt habe
 ```
 
 ## Tests

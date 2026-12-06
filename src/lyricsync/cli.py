@@ -48,9 +48,22 @@ def _add_translation(lines: list[LyricLine], args) -> None:
         line.translation = translation
 
 
-def _write_translation_file(path: Path, lines: list[LyricLine]) -> None:
+def _write_translation_file(path: Path, lines: list[LyricLine]) -> bool:
     texts = [line.translation for line in lines if line.translation]
+    if not texts:
+        return False
     path.write_text("\n".join(texts) + "\n", encoding="utf-8")
+    return True
+
+
+def _translation_path(output: Path, lang: str, custom: str | None) -> Path:
+    if custom:
+        return Path(custom)
+    stem = output.stem
+    suffix = f".{lang}"
+    if stem.endswith(suffix):
+        stem = stem[: -len(suffix)]
+    return output.with_name(f"{stem}.{lang}.txt")
 
 
 def cmd_sync(args) -> int:
@@ -80,8 +93,9 @@ def cmd_sync(args) -> int:
     title = args.title or audio.stem
     output = Path(args.output) if args.output else audio.with_suffix(".lrc")
     output.write_text(render(lines, title=title, artist=args.artist), encoding="utf-8")
-    if args.translation_output:
-        _write_translation_file(Path(args.translation_output), lines)
+    translation_output = _translation_path(output, args.lang, args.translation_output)
+    if _write_translation_file(translation_output, lines):
+        print(f"Übersetzung gespeichert: {translation_output}", file=sys.stderr)
     print(f"Fertig: {output}", file=sys.stderr)
     return 0
 
@@ -100,8 +114,9 @@ def cmd_translate(args) -> int:
         Path(args.lyrics).stem + f".{args.lang}.lrc"
     )
     output.write_text(render(lines, title=args.title), encoding="utf-8")
-    if args.translation_output:
-        _write_translation_file(Path(args.translation_output), lines)
+    translation_output = _translation_path(output, args.lang, args.translation_output)
+    if _write_translation_file(translation_output, lines):
+        print(f"Übersetzung gespeichert: {translation_output}", file=sys.stderr)
     print(f"Fertig: {output}", file=sys.stderr)
     return 0
 
@@ -127,7 +142,7 @@ def build_parser() -> argparse.ArgumentParser:
     sync.add_argument("--realign", action="store_true", help="Ausrichtung erzwingen, auch wenn Lyrics schon Zeitstempel haben")
     sync.add_argument("--title", default=None, help="Titel-Metadatum [ti:]")
     sync.add_argument("--artist", default=None, help="Knstler-Metadatum [ar:]")
-    sync.add_argument("--translation-output", default=None, help="Zustzliche Datei nur mit den bersetzten Zeilen (z. B. song.de.txt)")
+    sync.add_argument("--translation-output", default=None, help="Pfad der bersetzungs-Datei (Standard: song.de.txt neben der LRC)")
     sync.set_defaults(func=cmd_sync)
 
     translate = sub.add_parser("translate", help="bereits getimtes LRC um bersetzung ergnzen")
@@ -138,7 +153,7 @@ def build_parser() -> argparse.ArgumentParser:
     translate.add_argument("--engine", default="auto", choices=["auto", "api", "deepl", "offline"], help="bersetzungsmaschine (deepl bentigt DEEPL_API_KEY)")
     translate.add_argument("--offset", type=float, default=0.0, help="Verschiebung aller Zeitstempel in Sekunden")
     translate.add_argument("--title", default=None, help="Titel-Metadatum [ti:]")
-    translate.add_argument("--translation-output", default=None, help="Zustzliche Datei nur mit den bersetzten Zeilen (z. B. song.de.txt)")
+    translate.add_argument("--translation-output", default=None, help="Pfad der bersetzungs-Datei (Standard: song.de.txt neben der LRC)")
     translate.set_defaults(func=cmd_translate)
 
     return parser
