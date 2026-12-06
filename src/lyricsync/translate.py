@@ -1,3 +1,4 @@
+# LyricSync – Copyright © by eMBeOeL 2026. Alle Rechte vorbehalten.
 from __future__ import annotations
 
 import json
@@ -57,6 +58,8 @@ def resolve_engine(engine: str) -> str:
         return "deepl"
     if engine == "offline":
         return "offline"
+    if engine in ("web", "online"):
+        return "web"
     found = available_api_engine()
     if found is not None:
         return found
@@ -73,7 +76,16 @@ def translate_lines(texts: list[str], target: str = "de", source: str = "en", en
         return _translate_api(texts, target, source, provider="mistral")
     if resolved == "openai":
         return _translate_api(texts, target, source, provider="openai")
+    if resolved == "web":
+        return _translate_web(texts, target, source)
     return _translate_offline(texts, target, source)
+
+
+def _translate_web(texts: list[str], target: str, source: str) -> list[str]:
+    from .webtranslate import translate_web
+
+    results = translate_web(list(texts), target=target, source=source)
+    return [result if result else "" for result in results]
 
 
 def _build_prompt(texts: list[str], target: str, source: str) -> list[dict]:

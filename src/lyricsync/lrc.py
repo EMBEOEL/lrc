@@ -1,3 +1,4 @@
+# LyricSync – Copyright © by eMBeOeL 2026. Alle Rechte vorbehalten.
 from __future__ import annotations
 
 from .model import LyricLine
@@ -9,6 +10,11 @@ def format_timestamp(seconds: float) -> str:
     secs = (total // 100) % 60
     hundredths = total % 100
     return f"[{minutes:02d}:{secs:02d}.{hundredths:02d}]"
+
+
+def format_time_string(seconds: float) -> str:
+    stamp = format_timestamp(seconds)
+    return stamp[1:-1]
 
 
 def render(

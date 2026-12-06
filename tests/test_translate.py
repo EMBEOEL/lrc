@@ -70,6 +70,13 @@ def test_resolve_engine_api_with_key(monkeypatch):
     assert resolve_engine("auto") == "openai"
 
 
+def test_resolve_engine_online_alias(monkeypatch):
+    monkeypatch.delenv("MISTRAL_API_KEY", raising=False)
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    assert resolve_engine("online") == "web"
+    assert resolve_engine("web") == "web"
+
+
 def test_resolve_engine_api_required_but_missing(monkeypatch):
     monkeypatch.delenv("MISTRAL_API_KEY", raising=False)
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
