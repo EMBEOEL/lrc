@@ -407,6 +407,7 @@ class LyricsSyncApp:
         edit_menu.add_separator()
         edit_menu.add_command(label="Zeile darunter einfügen", command=lambda: self.insert_line(after=True))
         edit_menu.add_command(label="Zeile löschen", command=self.delete_line, accelerator="Entf")
+        edit_menu.add_command(label="Gesamten Text löschen…", command=self.clear_all_lines)
         edit_menu.add_separator()
         edit_menu.add_command(label="Alle Zeiten verschieben…", command=self.shift_all)
         edit_menu.add_command(label="Alle Zeiten löschen", command=self.clear_times)
@@ -962,6 +963,20 @@ class LyricsSyncApp:
         self.refresh_table()
         self.draw_waveform()
         self.mark_dirty("Zeile gelöscht.")
+
+    def clear_all_lines(self) -> None:
+        if not self.lines:
+            return
+        if not messagebox.askyesno(
+            "Gesamten Text löschen",
+            "Alle Zeilen inklusive Übersetzung und Zeitstempel entfernen?\n"
+            "Die Änderung wird automatisch gespeichert.",
+        ):
+            return
+        self.lines.clear()
+        self.refresh_table()
+        self.draw_waveform()
+        self.mark_dirty("Gesamten Text gelöscht.")
 
     def shift_all(self) -> None:
         if not any(line.start is not None for line in self.lines):
