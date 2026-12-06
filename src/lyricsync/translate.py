@@ -24,6 +24,8 @@ MISTRAL_URL = "https://api.mistral.ai/v1/chat/completions"
 MISTRAL_MODEL = "mistral-small-latest"
 OPENAI_URL = "https://api.openai.com/v1/chat/completions"
 OPENAI_MODEL = "gpt-4o-mini"
+DEEPL_FREE_URL = "https://api-free.deepl.com/v2/translate"
+DEEPL_PRO_URL = "https://api.deepl.com/v2/translate"
 
 
 class TranslationError(RuntimeError):
@@ -31,6 +33,8 @@ class TranslationError(RuntimeError):
 
 
 def available_api_engine() -> str | None:
+    if os.environ.get("DEEPL_API_KEY"):
+        return "deepl"
     if os.environ.get("MISTRAL_API_KEY"):
         return "mistral"
     if os.environ.get("OPENAI_API_KEY"):
@@ -43,9 +47,14 @@ def resolve_engine(engine: str) -> str:
         found = available_api_engine()
         if found is None:
             raise TranslationError(
-                "engine 'api' requested but neither MISTRAL_API_KEY nor OPENAI_API_KEY is set"
+                "engine 'api' requested but none of DEEPL_API_KEY, MISTRAL_API_KEY "
+                "or OPENAI_API_KEY is set"
             )
         return found
+    if engine == "deepl":
+        if not os.environ.get("DEEPL_API_KEY"):
+            raise TranslationError("engine 'deepl' requested but DEEPL_API_KEY is not set")
+        return "deepl"
     if engine == "offline":
         return "offline"
     found = available_api_engine()
@@ -58,6 +67,8 @@ def translate_lines(texts: list[str], target: str = "de", source: str = "en", en
     if not texts:
         return []
     resolved = resolve_engine(engine)
+    if resolved == "deepl":
+        return _translate_deepl(texts, target, source)
     if resolved == "mistral":
         return _translate_api(texts, target, source, provider="mistral")
     if resolved == "openai":
@@ -70,8 +81,11 @@ def _build_prompt(texts: list[str], target: str, source: str) -> list[dict]:
     source_name = LANGUAGE_NAMES.get(source, source)
     numbered = "\n".join(f"{i + 1}. {text}" for i, text in enumerate(texts))
     system = (
-        f"You are a professional lyric translator. Translate each numbered {source_name} "
-        f"line into {target_name}. Keep the meaning natural and singable where possible. "
+        f"You are a professional literary translator specializing in song lyrics. "
+        f"Translate each numbered {source_name} line into natural, idiomatic {target_name} "
+        "as a skilled human translator would. Convey the meaning, mood and imagery freely; "
+        "use idioms and word order a native speaker would use. Never produce a literal, "
+        "word-for-word rendering. Keep each line short enough to stay singable. "
         "Respond with exactly one numbered line per input line, same order, same numbering, "
         "and nothing else. Do not merge or split lines."
     )
@@ -137,6 +151,40 @@ def _translate_api(texts: list[str], target: str, source: str, provider: str) ->
         url, model = OPENAI_URL, OPENAI_MODEL
     raw = _post_chat(url, key, model, _build_prompt(texts, target, source))
     return _parse_numbered(raw, len(texts))
+
+
+def _post_deepl(url: str, key: str, payload: dict, timeout: int = 120) -> dict:
+    request = urllib.request.Request(
+        url,
+        data=json.dumps(payload).encode("utf-8"),
+        headers={
+            "Content-Type": "application/json",
+            "Authorization": f"DeepL-Auth-Key {key}",
+        },
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            return json.loads(response.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        raise TranslationError(f"DeepL API returned HTTP {exc.code}") from exc
+    except urllib.error.URLError as exc:
+        raise TranslationError(f"DeepL API unreachable: {exc.reason}") from exc
+
+
+def _translate_deepl(texts: list[str], target: str, source: str) -> list[str]:
+    key = os.environ.get("DEEPL_API_KEY", "")
+    if not key:
+        raise TranslationError("engine 'deepl' requested but DEEPL_API_KEY is not set")
+    url = DEEPL_FREE_URL if key.endswith(":fx") else DEEPL_PRO_URL
+    payload: dict = {"text": texts, "target_lang": target.upper()}
+    if source:
+        payload["source_lang"] = source.upper()
+    body = _post_deepl(url, key, payload)
+    try:
+        return [item["text"] for item in body["translations"]]
+    except (KeyError, TypeError) as exc:
+        raise TranslationError("unexpected DeepL API response") from exc
 
 
 def _translate_offline(texts: list[str], target: str, source: str) -> list[str]:

@@ -12,9 +12,13 @@ unter der Originalzeile (gleicher Zeitstempel).
   Audiodatei ausgerichtet.
 - **Zeilenweise Übersetzung**: Englische Zeilen werden übersetzt (Standard: Deutsch,
   Zielsprache frei wählbar via `--lang`).
-- **Zwei Übersetzungs-Engines**: Automatisch eine Chat-API (Mistral oder OpenAI,
-  je nach gesetztem API-Key) verwenden, sonst offline mit
+- **Drei Übersetzungs-Engines**: Automatisch DeepL, Mistral oder OpenAI
+  (je nach gesetztem API-Key) verwenden, sonst offline mit
   [argos-translate](https://www.argos-translate.com/) (`pip install lyricsync[offline]`).
+- **Übersetzungsqualität**: Die API-Engines übersetzen idiomatisch und frei
+  statt Wort für Wort.
+- **Übersetzung als eigene Datei**: Neben der LRC wird automatisch eine
+  Textdatei nur mit den übersetzten Zeilen gespeichert (z. B. `song.de.txt`).
 - **LRC-Ausgabe** inklusive `[ti:]`/`[ar:]`-Metadaten.
 - Bereits getimte `.lrc`-Eingaben werden ohne erneute Ausrichtung übernommen.
 
@@ -70,7 +74,8 @@ lyricsync translate song.lrc --lang de
 | `-o, --output` | Ausgabedatei (Standard: neben der Audiodatei) |
 | `--lang` | Zielsprache (Standard: `de`) |
 | `--source` | Quellsprache (Standard: `en`) |
-| `--engine` | `auto` (API falls Key gesetzt, sonst offline), `api`, `offline` |
+| `--engine` | `auto` (DeepL/Mistral/OpenAI falls Key gesetzt, sonst offline), `api`, `deepl`, `offline` |
+| `--translation-output` | Pfad der Übersetzungs-Datei (Standard: automatisch, z. B. `song.de.txt` neben der LRC) |
 | `--model` | Whisper-Modell: `tiny`, `base`, `small`, `medium`, `large-v3` (Standard: `small`) |
 | `--device` | `cpu` oder `cuda` |
 | `--offset` | Alle Zeitstempel in Sekunden verschieben (z. B. `0.5` oder `-0.3`) |
@@ -79,10 +84,21 @@ lyricsync translate song.lrc --lang de
 
 ## Übersetzungs-Engines
 
-- **API** (empfohlen, beste Qualität): Setze `MISTRAL_API_KEY` oder
-  `OPENAI_API_KEY` in der Umgebung. Alle Zeilen werden in einem Request mit
-  Nummerierung übersetzt, damit die Zeilenzuordnung erhalten bleibt.
+- **DeepL** (empfohlen, beste Qualität auf Deutsch): Setze `DEEPL_API_KEY` in
+  der Umgebung. Free-Keys (`...:fx`) nutzen automatisch den Free-Endpoint,
+  Pro-Keys den Pro-Endpoint. Bei `--engine auto` hat DeepL Vorrang.
+- **API**: Setze `MISTRAL_API_KEY` oder `OPENAI_API_KEY` in der Umgebung. Alle
+  Zeilen werden in einem Request mit Nummerierung übersetzt, damit die
+  Zeilenzuordnung erhalten bleibt.
 - **Offline**: argos-translate, keine Keys, läuft lokal. Installation siehe oben.
+  Übersetzt wörtlicher als die API-Engines.
+
+Beispiel mit DeepL:
+
+```bash
+export DEEPL_API_KEY=...
+lyricsync sync song.mp3 lyrics.txt --engine deepl
+```
 
 ## Ausgabeformat
 
@@ -95,6 +111,13 @@ lyricsync translate song.lrc --lang de
 [00:12.35] Ich gehe eine einsame Straße
 [00:15.20] The only one that I have ever known
 [00:15.20] Der einzige, den ich je gekannt habe
+```
+
+Zusätzlich entsteht `song.de.txt` mit nur den übersetzten Zeilen:
+
+```text
+Ich gehe eine einsame Straße
+Der einzige, den ich je gekannt habe
 ```
 
 ## Tests
