@@ -11,7 +11,7 @@ from lyricsync import updater
 def _make_zip(version: str) -> bytes:
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w") as archive:
-        archive.writestr("repo-main/pyproject.toml", f'version = "{version}"\n')
+        archive.writestr("repo-main/pyproject.toml", 'dynamic = ["version"]\n')
         archive.writestr("repo-main/src/lyricsync/__init__.py", "__version__ = '" + version + "'\n")
     return buffer.getvalue()
 
@@ -29,6 +29,13 @@ def test_extract_version_from_pyproject():
     text = '[project]\nname = "lyricsync"\nversion = "0.2.0"\n'
     assert updater._extract_version(text) == "0.2.0"
     assert updater._extract_version("no version here") is None
+
+
+def test_extract_version_from_init():
+    text = '"""lyricsync"""\n\n__version__ = "0.2.0"\n'
+    assert updater._extract_version(text) == "0.2.0"
+    assert updater._extract_version("__version__ = '1.2.3'") == "1.2.3"
+    assert updater._extract_version("something = '0.1.0'") is None
 
 
 def test_apply_update_rejects_downgrade(tmp_path, monkeypatch):
