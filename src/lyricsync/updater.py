@@ -5,6 +5,7 @@ import io
 import json
 import re
 import shutil
+import sys
 import tempfile
 import urllib.request
 import zipfile
@@ -229,3 +230,23 @@ def apply_update(app_root: Path | None = None, log=None) -> str:
 
 def _guess_app_root() -> Path:
     return Path(__file__).resolve().parents[2]
+
+
+def app_root() -> Path:
+    return _guess_app_root()
+
+
+def relaunch_command(
+    app_root: Path | None = None, cmdline_path: Path | None = None
+) -> list[str]:
+    app_root = Path(app_root) if app_root else _guess_app_root()
+    start_script = app_root / "start.sh"
+    if start_script.exists():
+        return ["bash", str(start_script)]
+    cmdline_file = Path(cmdline_path) if cmdline_path else Path("/proc/self/cmdline")
+    if cmdline_file.exists():
+        parts = cmdline_file.read_bytes().split(b"\0")
+        argv = [part.decode("utf-8", "replace") for part in parts if part]
+        if argv:
+            return argv
+    return [sys.executable, "-m", "lyricsync", "gui"]
