@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import io
+import sys
 import zipfile
 
 import pytest
@@ -77,3 +78,26 @@ def test_pyproject_compat_version_matches_init():
     match = re.search(r'^version\s*=\s*"([^"]+)"', pyproject.read_text(encoding="utf-8"), re.MULTILINE)
     assert match is not None, "Kompatibilitäts-Version in pyproject.toml fehlt"
     assert match.group(1) == __version__
+
+
+def test_relaunch_command_uses_start_script(tmp_path):
+    start_script = tmp_path / "start.sh"
+    start_script.write_text("#!/usr/bin/env bash\n", encoding="utf-8")
+    assert updater.relaunch_command(app_root=tmp_path) == ["bash", str(start_script)]
+
+
+def test_relaunch_command_prefers_original_cmdline(tmp_path):
+    cmdline = tmp_path / "cmdline"
+    cmdline.write_bytes(b"/usr/bin/python3\x00-m\x00lyricsync\x00gui\x00")
+    assert updater.relaunch_command(app_root=tmp_path, cmdline_path=cmdline) == [
+        "/usr/bin/python3",
+        "-m",
+        "lyricsync",
+        "gui",
+    ]
+
+
+def test_relaunch_command_fallback_without_start_script(tmp_path):
+    missing = tmp_path / "missing"
+    command = updater.relaunch_command(app_root=tmp_path, cmdline_path=missing)
+    assert command == [sys.executable, "-m", "lyricsync", "gui"]

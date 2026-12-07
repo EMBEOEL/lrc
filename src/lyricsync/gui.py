@@ -5,6 +5,7 @@ import datetime
 import json
 import os
 import queue
+import subprocess
 import threading
 import tkinter as tk
 import webbrowser
@@ -647,7 +648,7 @@ class LyricsSyncApp:
                     self._set_status("Update installiert – bitte die App neu starten.")
                     self._set_progress(None)
                     if messagebox.askyesno("Update", "Update installiert. Jetzt neu starten?"):
-                        self.root.destroy()
+                        self._restart_app()
                 elif kind == "idle":
                     self._set_progress(None)
         except queue.Empty:
@@ -1493,6 +1494,20 @@ class LyricsSyncApp:
                 self.queue.put(("error", f"Update fehlgeschlagen: {exc}"))
 
         self._run_worker(worker)
+
+    def _restart_app(self) -> None:
+        try:
+            subprocess.Popen(
+                updater.relaunch_command(app_root=updater.app_root()),
+                cwd=str(updater.app_root()),
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                stdin=subprocess.DEVNULL,
+                start_new_session=True,
+            )
+        except Exception:
+            pass
+        self.root.destroy()
 
     def show_about(self) -> None:
         messagebox.showinfo(
