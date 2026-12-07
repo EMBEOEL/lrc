@@ -703,6 +703,33 @@ class LyricsSyncApp:
                 self._set_lines(parse_lyrics_text(existing.read_text(encoding="utf-8")), f"LRC geladen: {existing.name}")
             except Exception:
                 pass
+        self._offer_retranslation()
+
+    def _offer_retranslation(self) -> None:
+        if not self.lines or not any(line.translation for line in self.lines):
+            return
+        from .translate import available_api_engine
+
+        resolved = available_api_engine()
+        engine_name = {"deepl": "DeepL", "mistral": "Mistral", "openai": "OpenAI"}.get(
+            resolved, "dem Online-Web-Dienst"
+        )
+        if not messagebox.askyesno(
+            "Übersetzung auffrischen",
+            "Dieser Song enthält bereits Übersetzungen (z. B. vom Web-Dienst).\n\n"
+            f"Alle Zeilen jetzt neu übersetzen mit {engine_name}?",
+        ):
+            self._set_status(
+                "Bestehende Übersetzungen beibehalten – auffrischen über "
+                "Extras → 'Alle Zeilen neu übersetzen…'."
+            )
+            return
+        for line in self.lines:
+            line.translation = None
+        self.refresh_table()
+        pending = [line for line in self.lines if line.text]
+        self.translate_button.state(["disabled"])
+        self._run_worker(self._translate_worker, pending)
 
     # ------------------------------------------------------------------ lyrics
 
