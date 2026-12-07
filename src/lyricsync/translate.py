@@ -189,14 +189,64 @@ def _translate_deepl(texts: list[str], target: str, source: str) -> list[str]:
     if not key:
         raise TranslationError("engine 'deepl' requested but DEEPL_API_KEY is not set")
     url = DEEPL_FREE_URL if key.endswith(":fx") else DEEPL_PRO_URL
+    try:
+        return _deepl_context_batch(texts, target, source, key, url)
+    except TranslationError as context_error:
+        try:
+            return _deepl_per_line(texts, target, source, key, url)
+        except TranslationError:
+            raise context_error
+    except Exception as exc:
+        raise TranslationError(f"DeepL context translation failed: {exc}") from exc
+
+
+def _deepl_per_line(texts: list[str], target: str, source: str, key: str, url: str) -> list[str]:
     payload: dict = {"text": texts, "target_lang": target.upper()}
     if source:
         payload["source_lang"] = source.upper()
     body = _post_deepl(url, key, payload)
     try:
-        return [item["text"] for item in body["translations"]]
+        results = [item["text"] for item in body["translations"]]
     except (KeyError, TypeError) as exc:
         raise TranslationError("unexpected DeepL API response") from exc
+    if len(results) != len(texts):
+        raise TranslationError(
+            f"DeepL returned {len(results)} lines instead of {len(texts)}"
+        )
+    return results
+
+
+def _deepl_context_batch(texts: list[str], target: str, source: str, key: str, url: str) -> list[str]:
+    import html as html_lib
+    import re as re_lib
+
+    non_empty = [index for index, text in enumerate(texts) if text.strip()]
+    if not non_empty:
+        return list(texts)
+    wrapped = "".join(f"<p>{html_lib.escape(texts[index])}</p>" for index in non_empty)
+    payload: dict = {
+        "text": [wrapped],
+        "target_lang": target.upper(),
+        "tag_handling": "html",
+        "split_sentences": "0",
+    }
+    if source:
+        payload["source_lang"] = source.upper()
+    body = _post_deepl(url, key, payload)
+    try:
+        translated = body["translations"][0]["text"]
+    except (KeyError, IndexError, TypeError) as exc:
+        raise TranslationError("unexpected DeepL API response") from exc
+    parts = [part.strip() for part in re_lib.split(r"(?i)</?p>", translated)]
+    parts = [html_lib.unescape(part) for part in parts if part]
+    if len(parts) != len(non_empty):
+        raise TranslationError(
+            f"DeepL context translation mismatch: {len(parts)} Zeilen statt {len(non_empty)}"
+        )
+    results = list(texts)
+    for index, part in zip(non_empty, parts):
+        results[index] = part
+    return results
 
 
 def _translate_offline(texts: list[str], target: str, source: str) -> list[str]:
