@@ -63,3 +63,17 @@ def test_check_for_update_refuses_downgrade(tmp_path, monkeypatch):
     info = updater.check_for_update(tmp_path)
     assert not info.available
     assert "aktuelle Version" in info.detail
+
+
+def test_pyproject_compat_version_matches_init():
+    import re
+    from pathlib import Path
+
+    from lyricsync import __version__
+
+    pyproject = Path(updater.__file__).resolve().parents[2] / "pyproject.toml"
+    if not pyproject.exists():
+        pytest.skip("pyproject.toml nicht gefunden (Installation ohne Quellbaum)")
+    match = re.search(r'^version\s*=\s*"([^"]+)"', pyproject.read_text(encoding="utf-8"), re.MULTILINE)
+    assert match is not None, "Kompatibilitäts-Version in pyproject.toml fehlt"
+    assert match.group(1) == __version__
