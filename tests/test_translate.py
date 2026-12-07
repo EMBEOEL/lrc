@@ -97,3 +97,37 @@ def test_parse_numbered_missing_line_raises():
 
 def test_empty_input():
     assert translate_lines([], target="de") == []
+
+
+def test_deepl_context_batch_translates_whole_song():
+    monkeypatch = pytest.MonkeyPatch()
+    monkeypatch.setenv("DEEPL_API_KEY", "key:fx")
+    captured = {}
+
+    def fake_post(url, key, payload):
+        captured["payload"] = payload
+        return {"translations": [{"text": "<p>Hallo Welt</p><p>Gute Nacht</p>"}]}
+
+    monkeypatch.setattr(translate, "_post_deepl", fake_post)
+    result = translate._translate_deepl(["Hello world", "Good night"], "de", "en")
+    monkeypatch.undo()
+    assert result == ["Hallo Welt", "Gute Nacht"]
+    payload = captured["payload"]
+    assert payload["text"][0] == "<p>Hello world</p><p>Good night</p>"
+    assert payload["tag_handling"] == "html"
+    assert payload["split_sentences"] == "0"
+    assert payload["target_lang"] == "DE"
+
+
+def test_deepl_context_empty_lines_kept():
+    monkeypatch = pytest.MonkeyPatch()
+    monkeypatch.setenv("DEEPL_API_KEY", "key:fx")
+
+    def fake_post(url, key, payload):
+        assert "<p>Hello world</p>" in payload["text"][0]
+        return {"translations": [{"text": "<p>Hallo Welt</p>"}]}
+
+    monkeypatch.setattr(translate, "_post_deepl", fake_post)
+    result = translate._translate_deepl(["", "Hello world", "  "], "de", "en")
+    monkeypatch.undo()
+    assert result == ["", "Hallo Welt", "  "]
