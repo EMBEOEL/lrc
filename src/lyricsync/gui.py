@@ -430,6 +430,7 @@ class LyricsSyncApp:
         edit_menu.add_command(label="Zeile darunter einfügen", command=lambda: self.insert_line(after=True))
         edit_menu.add_command(label="Zeile löschen", command=self.delete_line, accelerator="Entf")
         edit_menu.add_command(label="Gesamten Text löschen…", command=self.clear_all_lines)
+        edit_menu.add_command(label="Alle Übersetzungen entfernen", command=self.clear_translations)
         edit_menu.add_separator()
         edit_menu.add_command(label="Alle Zeiten verschieben…", command=self.shift_all)
         edit_menu.add_command(label="Alle Zeiten löschen", command=self.clear_times)
@@ -440,6 +441,7 @@ class LyricsSyncApp:
         tools_menu.add_separator()
         tools_menu.add_command(label="Automatisch synchronisieren", command=self.auto_sync, accelerator="F9")
         tools_menu.add_command(label="Übersetzen (englisch → deutsch)", command=self.translate_lines_action, accelerator="F8")
+        tools_menu.add_command(label="Alle Zeilen neu übersetzen…", command=self.retranslate_all)
         tools_menu.add_separator()
         tools_menu.add_command(label="Einstellungen…", command=self.open_settings)
         tools_menu.add_command(label="Übersetzung testen (Diagnose)…", command=self.test_translation)
@@ -1010,6 +1012,40 @@ class LyricsSyncApp:
         self.refresh_table()
         self.draw_waveform()
         self.mark_dirty("Gesamten Text gelöscht.")
+
+    def clear_translations(self) -> None:
+        if not self.lines or not any(line.translation for line in self.lines):
+            messagebox.showwarning("Hinweis", "Keine Übersetzungen vorhanden.")
+            return
+        if not messagebox.askyesno(
+            "Übersetzungen entfernen",
+            "Alle Übersetzungen entfernen? Der englische Text und die Zeitstempel bleiben erhalten.",
+        ):
+            return
+        for line in self.lines:
+            line.translation = None
+        self.refresh_table()
+        self.mark_dirty("Alle Übersetzungen entfernt – Übersetzen füllt sie neu.")
+
+    def retranslate_all(self) -> None:
+        if not self.lines:
+            messagebox.showwarning("Hinweis", "Keine Textzeilen vorhanden.")
+            return
+        pending = [line for line in self.lines if line.text]
+        if not pending:
+            messagebox.showwarning("Hinweis", "Keine Textzeilen zum Übersetzen vorhanden.")
+            return
+        if any(line.translation for line in pending):
+            if not messagebox.askyesno(
+                "Alle Zeilen neu übersetzen",
+                f"Alle {len(pending)} bestehenden Übersetzungen verwerfen und neu übersetzen?",
+            ):
+                return
+            for line in pending:
+                line.translation = None
+            self.refresh_table()
+        self.translate_button.state(["disabled"])
+        self._run_worker(self._translate_worker, pending)
 
     def shift_all(self) -> None:
         if not any(line.start is not None for line in self.lines):
