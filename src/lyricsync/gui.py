@@ -857,9 +857,10 @@ class LyricsSyncApp:
             else:
                 from .translate import available_api_engine
 
-                if available_api_engine() is not None:
+                resolved = available_api_engine()
+                if resolved is not None:
                     results = translate_lines(texts, target=target, source="en", engine="auto")
-                    used = "API"
+                    used = {"deepl": "DeepL", "mistral": "Mistral", "openai": "OpenAI"}.get(resolved, "API")
                 else:
                     webtranslate.translate_web(
                         texts,
@@ -1362,7 +1363,21 @@ class LyricsSyncApp:
         engine = self.settings.get("translation_engine", "auto")
         lines: list[str] = []
         api = available_api_engine()
-        lines.append(f"API-Key gesetzt: {api}" if api else "Kein API-Key gesetzt (DEEPL_API_KEY / MISTRAL_API_KEY / OPENAI_API_KEY)")
+        lines.append(
+            f"API-Key erkannt: {api}"
+            if api
+            else "Kein API-Key gesetzt (DEEPL_API_KEY / MISTRAL_API_KEY / OPENAI_API_KEY) – "
+            "DeepL-Key unter Extras → Einstellungen eintragen und Speichern klicken"
+        )
+        if api:
+            try:
+                api_result = translate_lines([sample], target=target, source="en", engine=api)
+                lines.append(f"{api.upper()}-Testanfrage: OK ('{api_result[0]}')")
+            except Exception as exc:
+                lines.append(
+                    f"{api.upper()}-Testanfrage: FEHLER ({exc}) – Key prüfen "
+                    "(DeepL-Free-Keys enden auf ':fx')"
+                )
         web = webtranslate.translate_one(sample, target, "en")
         lines.append(
             f"Online-Web-Dienst: OK ('{web}')" if web else "Online-Web-Dienst: NICHT erreichbar"

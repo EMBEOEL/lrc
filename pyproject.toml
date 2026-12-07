@@ -2,7 +2,7 @@
 # aus dieser Datei. Die maßgebliche Versionsquelle bleibt src/lyricsync/__init__.py;
 # dieser Wert muss nur bei einem Versionssprung mit angepasst werden und kann
 # entfernt werden, sobald keine Installation mehr <= 0.2.0 existiert.
-version = "0.3.0"
+version = "0.3.1"
 
 [project]
 name = "lyricsync"
