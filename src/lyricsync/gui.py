@@ -1,4 +1,4 @@
-# LyricSync – Copyright © 2026 eMBeOeL · unterstützt durch Vibe. Alle Rechte vorbehalten.
+# LyricSync – Copyright © by eMBeOeL 2026 – unterstützt von Vibe. Alle Rechte vorbehalten.
 from __future__ import annotations
 
 import datetime
@@ -376,7 +376,7 @@ class SettingsDialog(tk.Toplevel):
 class LyricsSyncApp:
     def __init__(self, root: tk.Tk):
         self.root = root
-        root.title(f"LyricSync {__version__} – Audio & Liedtext → LRC · © {CURRENT_YEAR} eMBeOeL · unterstützt durch Vibe")
+        root.title(f"LyricSync {__version__} – Audio & Liedtext → LRC · © by eMBeOeL {CURRENT_YEAR} – unterstützt von Vibe")
         root.geometry("1100x720")
         root.minsize(860, 560)
 
@@ -1517,7 +1517,7 @@ class LyricsSyncApp:
             "Automatische Erkennung von Gesangsabschnitten und Wortzeiten (Whisper),\n"
             "zeilenweise Übersetzung englischer Texte, manuelle Feinbearbeitung,\n"
             "Import/Export (LRC, SRT, TXT) und Update-Prüfung im Menü 'Hilfe'.\n\n"
-            f"Copyright © {CURRENT_YEAR} eMBeOeL · unterstützt durch Vibe. Alle Rechte vorbehalten.\n\n"
+            f"Copyright © by eMBeOeL {CURRENT_YEAR} – unterstützt von Vibe. Alle Rechte vorbehalten.\n\n"
             + APP_URL,
         )
 

@@ -1,5 +1,5 @@
-# LyricSync – Copyright © 2026 eMBeOeL · unterstützt durch Vibe. Alle Rechte vorbehalten.
+# LyricSync – Copyright © by eMBeOeL 2026 – unterstützt von Vibe. Alle Rechte vorbehalten.
 """lyricsync: align audio with lyrics and append a line-by-line translation as LRC."""
 
-__version__ = "0.3.6"
-__copyright__ = "Copyright © 2026 eMBeOeL · unterstützt durch Vibe. Alle Rechte vorbehalten."
+__version__ = "0.3.7"
+__copyright__ = "Copyright © by eMBeOeL 2026 – unterstützt von Vibe. Alle Rechte vorbehalten."

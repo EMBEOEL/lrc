@@ -1,4 +1,4 @@
-# LyricSync – Copyright © 2026 eMBeOeL · unterstützt durch Vibe. Alle Rechte vorbehalten.
+# LyricSync – Copyright © by eMBeOeL 2026 – unterstützt von Vibe. Alle Rechte vorbehalten.
 import sys
 
 from .cli import main
