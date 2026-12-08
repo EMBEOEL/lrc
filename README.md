@@ -1,6 +1,6 @@
 # LyricSync
 
-Copyright © 2026 eMBeOeL · unterstützt durch Vibe. Alle Rechte vorbehalten.
+Copyright © by eMBeOeL 2026 – unterstützt von Vibe. Alle Rechte vorbehalten.
 
 Eine Python-App, die Audiodateien automatisch mit Liedtexten synchronisiert und
 eine LRC-Datei erzeugt – mit grafischer Oberfläche, Wiedergabe, Wellenform,
@@ -240,7 +240,7 @@ pytest
 
 ## Urheberrecht
 
-Copyright © 2026 eMBeOeL · unterstützt durch Vibe. Alle Rechte vorbehalten.
+Copyright © by eMBeOeL 2026 – unterstützt von Vibe. Alle Rechte vorbehalten.
 
 Die App und ihr Quellcode sind kopiergeschützt (siehe `LICENSE`): Vervielfältigung,
 Verbreitung oder Weitergabe – auch auszugsweise – nur mit schriftlicher
