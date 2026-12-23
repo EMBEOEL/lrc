@@ -561,12 +561,12 @@ class LyricsSyncApp:
         self.root.bind("<F8>", lambda event: self.translate_lines_action())
         self.root.bind("<F9>", lambda event: self.auto_sync())
         self.root.bind("<space>", self._on_space)
-        self.root.bind("<Shift-space>", self._on_shift_space)
+        self.root.bind("<Alt-space>", self._on_alt_space)
         self.root.bind("<BackSpace>", self._on_backspace)
         self.root.bind("<Escape>", self._on_escape)
         self.root.bind("<Delete>", lambda event: self.delete_line())
         self.tree.bind("<space>", self._on_space)
-        self.tree.bind("<Shift-space>", self._on_shift_space)
+        self.tree.bind("<Alt-space>", self._on_alt_space)
         self.tree.bind("<BackSpace>", self._on_backspace)
         self.tree.bind("<Escape>", self._on_escape)
 
@@ -580,7 +580,7 @@ class LyricsSyncApp:
         self.toggle_play()
         return "break"
 
-    def _on_shift_space(self, event) -> str | None:
+    def _on_alt_space(self, event) -> str | None:
         if not self.tap_mode:
             return None
         self.tap_instrumental()
@@ -1304,7 +1304,7 @@ class LyricsSyncApp:
         except PlaybackError as exc:
             self._set_status(str(exc))
         self._set_status(
-            "Sync-Modus: Leertaste = Liedtextzeit · Umschalt+Leertaste = ♪ einfügen · "
+            "Sync-Modus: Leertaste = Liedtextzeit · Alt+Leertaste = ♪ einfügen · "
             "Rücktaste = Zeile zurück · Pause-Knopf = Pause · Esc = beenden"
         )
 
@@ -1331,13 +1331,15 @@ class LyricsSyncApp:
         index = self._selected_index()
         if index is None or index >= len(self.lines):
             index = 0
+        insert_at = index + 1 if self.lines[index].start is not None else index
+        next_index = insert_at + 1
         position = self.player.position()
-        self._close_previous_instrumental(index, position)
-        self.lines.insert(index, LyricLine(text=INSTRUMENTAL_SYMBOL, start=position))
+        self._close_previous_instrumental(insert_at, position)
+        self.lines.insert(insert_at, LyricLine(text=INSTRUMENTAL_SYMBOL, start=position))
         self.refresh_table()
         self.draw_waveform()
         self.root.focus_set()
-        self._select_index(index + 1)
+        self._select_index(min(next_index, len(self.lines) - 1))
         self.mark_dirty(
             f"♪ ab {format_time_string(position)} eingefügt – "
             "die nächste Leertaste beendet die Passage."
