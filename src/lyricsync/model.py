@@ -4,6 +4,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 INSTRUMENTAL_SYMBOL = "♪"
+TRANSLATION_INDEX_TAG = "x-lyricsync-translations"
 
 
 def is_instrumental_text(text: str) -> bool:

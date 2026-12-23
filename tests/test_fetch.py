@@ -21,7 +21,12 @@ def test_parse_lyrics_text_plain():
 
 
 def test_parse_lyrics_text_roundtrip_translation():
-    raw = "[00:12.35] Hello world\n[00:12.35] Hallo Welt\n[00:15.20] Next line\n"
+    raw = (
+        "[x-lyricsync-translations:1]\n"
+        "[00:12.35] Hello world\n"
+        "[00:12.35] Hallo Welt\n"
+        "[00:15.20] Next line\n"
+    )
     lines = parse_lyrics_text(raw)
     assert len(lines) == 2
     assert lines[0].text == "Hello world"

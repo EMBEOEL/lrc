@@ -57,3 +57,18 @@ def test_align_by_voice_without_segments_spreads_evenly():
     lines = make_lines("a", "b", "c", "d")
     align_by_voice(lines, [], 40.0)
     assert [line.start for line in lines] == [0.0, 10.0, 20.0, 30.0]
+
+
+def test_align_by_voice_with_more_segments_than_lines():
+    lines = make_lines("first", "second")
+    segments = [(1.0, 2.0), (5.0, 6.0), (10.0, 11.0), (15.0, 16.0), (20.0, 21.0)]
+
+    result = align_by_voice(lines, segments, 30.0)
+
+    assert len(result) == 2
+    assert all(line.start is not None and line.end is not None for line in result)
+    assert [line.start for line in result] == sorted(line.start for line in result)
+    assert all(
+        any(start <= line.start and line.end <= end for start, end in segments)
+        for line in result
+    )

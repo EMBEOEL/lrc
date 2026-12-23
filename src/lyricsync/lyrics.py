@@ -4,9 +4,10 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from .model import LyricLine, is_instrumental_text
+from .model import TRANSLATION_INDEX_TAG, LyricLine
 
 LRC_TIMESTAMP = re.compile(r"\[(\d+):(\d+(?:[.:]\d+)?)\]")
+TRANSLATION_INDEXES = re.compile(rf"^\[{TRANSLATION_INDEX_TAG}:([0-9,]+)\]$")
 SECTION_MARKER = re.compile(r"^[\[\(](?![0-9]+:)[^\]\)]*[\]\)]$")
 TIMESTAMP_ONLY = re.compile(r"^\[[0-9]+:[0-9]+(?:[.:][0-9]+)?\]$")
 
@@ -41,8 +42,19 @@ def parse_lyrics(path: str | Path) -> list[LyricLine]:
     return parse_lyrics_text(raw)
 
 
+def _parse_translation_indexes(raw: str) -> set[int]:
+    indexes: set[int] = set()
+    for entry in raw.splitlines():
+        match = TRANSLATION_INDEXES.fullmatch(entry.strip())
+        if match:
+            indexes.update(int(value) for value in match.group(1).split(",") if value)
+    return indexes
+
+
 def parse_lyrics_text(raw: str) -> list[LyricLine]:
     lines: list[LyricLine] = []
+    translation_indexes = _parse_translation_indexes(raw)
+    line_index = 0
     for entry in raw.splitlines():
         plain, stamps = _strip_timestamps(entry)
         if not plain:
@@ -53,16 +65,14 @@ def parse_lyrics_text(raw: str) -> list[LyricLine]:
             for stamp in stamps:
                 previous = lines[-1] if lines else None
                 if (
-                    previous is not None
-                    and previous.start == stamp
+                    line_index in translation_indexes
+                    and previous is not None
                     and previous.translation is None
-                    and not is_instrumental_text(previous.text)
-                    and not is_instrumental_text(plain)
-                    and len(stamps) == 1
                 ):
                     previous.translation = plain
                 else:
                     lines.append(LyricLine(text=plain, start=stamp, end=None))
+                line_index += 1
         else:
             lines.append(LyricLine(text=plain))
     return lines

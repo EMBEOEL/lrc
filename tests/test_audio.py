@@ -57,6 +57,14 @@ def test_distribute_lines_multiple_segments():
     assert result[1][0] == 10.0
 
 
+def test_distribute_lines_with_more_segments_than_lines():
+    segments = [(1.0, 2.0), (5.0, 6.0), (10.0, 11.0), (15.0, 16.0), (20.0, 21.0)]
+
+    result = distribute_lines_over_segments(2, segments, 30.0)
+
+    assert result == [(1.0, 2.0), (5.0, 6.0)]
+
+
 def test_to_db_floor():
     rms = np.array([1e-12, 0.5, 1.0])
     db = to_db(rms)
