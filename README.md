@@ -17,8 +17,9 @@ nicht separat synchronisiert).
   Wort-für-Wort-Transkription (faster-whisper) per Fuzzy-Matching auf die
   Audiodatei ausgerichtet. Ohne Whisper erkennt die App Gesangsabschnitte per
   Sprachaktivitäts-Analyse und verteilt die Zeilen automatisch darauf.
-- **Instrumentalpassagen im manuellen Sync**: **Umschalt + Leertaste** fügt
-  an der aktuellen Abspielposition eine ♪-Zeile ein und wählt die nächste
+- **Instrumentalpassagen im manuellen Sync**: **Alt + Leertaste** fügt
+  hinter der bereits synchronisierten Zeile an der aktuellen Abspielposition
+  eine ♪-Zeile ein und wählt die nächste
   Liedtextzeile. Die nächste normale **Leertaste** setzt deren Zeit und
   beendet die ♪-Passage automatisch. Die Notenzeilen werden nicht übersetzt.
 - **Songtext online suchen**: Suche über [lrclib.net](https://lrclib.net) –
@@ -130,8 +131,9 @@ Für perfekte Ergebnisse von Hand: *Extras → Manuell synchronisieren*
 (F6) oder der Toolbar-Knopf **✋ Manuell syncen**. Die Wiedergabe startet,
 und bei jedem Tastendruck auf die **Leertaste** wird die aktuelle Abspielzeit
 in die ausgewählte Liedtextzeile geschrieben und die nächste Zeile ausgewählt.
-**Umschalt + Leertaste** fügt stattdessen eine ♪-Zeile für eine
-Instrumentalpassage ein und wählt die nächste Liedtextzeile. Deren nächste
+**Alt + Leertaste** fügt stattdessen eine ♪-Zeile für eine
+Instrumentalpassage hinter der letzten synchronisierten Zeile ein und wählt
+die nächste Liedtextzeile. Deren nächste
 normale Leertaste setzt gleichzeitig das Ende der ♪-Passage.
 **Rücktaste** springt eine Zeile zurück (zum Korrigieren), der
 **Pause-Knopf** pausiert, **Esc** beendet den Modus. Änderungen werden
@@ -158,7 +160,7 @@ Datei-Dialoge öffnen standardmäßig im Ordner *Musik* (bzw. *Music*).
 | `F8` | Übersetzen |
 | `F9` | Auto-Sync |
 | `Leertaste` | Wiedergabe/Pause; im Sync-Modus Liedtextzeit setzen |
-| `Umschalt+Leertaste` | Im Sync-Modus ♪ für eine Instrumentalpassage einfügen |
+| `Alt+Leertaste` | Im Sync-Modus ♪ für eine Instrumentalpassage einfügen |
 | `Entf` | Zeile löschen |
 
 ## CLI
