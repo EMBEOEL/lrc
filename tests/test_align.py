@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from lyricsync.align import align_lines, insert_instrumental_lines
+from lyricsync.align import align_lines
 from lyricsync.model import LyricLine, Word
 
 
@@ -77,47 +77,3 @@ def test_pre_timed_lines_are_untouched():
     words = make_words((1.0, 1.5, "already"), (1.5, 2.0, "timed"))
     align_lines(lines, words, 120.0)
     assert lines[0].start == 30.0
-
-
-def test_instrumental_lines_cover_intro_gaps_and_outro():
-    lines = [
-        LyricLine(text="first", start=5.0, end=10.0),
-        LyricLine(text="second", start=20.0, end=25.0),
-    ]
-
-    result = insert_instrumental_lines(lines, [(5.0, 10.0), (20.0, 25.0)], 35.0)
-
-    assert [(line.text, line.start, line.end) for line in result] == [
-        ("♪", 0.0, 5.0),
-        ("first", 5.0, 10.0),
-        ("♪", 10.0, 20.0),
-        ("second", 20.0, 25.0),
-        ("♪", 25.0, 35.0),
-    ]
-
-
-def test_instrumental_lines_skip_short_gaps_and_do_not_duplicate():
-    lines = [
-        LyricLine(text="first", start=5.0, end=10.0),
-        LyricLine(text="second", start=11.0, end=20.0),
-    ]
-    segments = [(5.0, 10.0), (11.0, 20.0)]
-
-    insert_instrumental_lines(lines, segments, 25.0)
-    insert_instrumental_lines(lines, segments, 25.0)
-
-    assert [(line.text, line.start) for line in lines] == [
-        ("♪", 0.0),
-        ("first", 5.0),
-        ("second", 11.0),
-        ("♪", 20.0),
-    ]
-
-
-def test_instrumental_lines_without_voice_segments_leave_lines_unchanged():
-    lines = [LyricLine(text="first", start=0.0, end=5.0)]
-
-    result = insert_instrumental_lines(lines, [], 30.0)
-
-    assert result is lines
-    assert [line.text for line in result] == ["first"]

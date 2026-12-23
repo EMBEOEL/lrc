@@ -5,11 +5,10 @@ import re
 from bisect import bisect_right
 from difflib import SequenceMatcher
 
-from .model import INSTRUMENTAL_SYMBOL, LyricLine, Word, is_instrumental_text
+from .model import LyricLine, Word
 
 _TOKEN = re.compile(r"[a-z0-9äöüßáéíóúàèìòùâêîôûçñ']+")
 MATCH_RATIO = 0.4
-MIN_INSTRUMENTAL_GAP_SECONDS = 2.0
 
 
 def tokenize(text: str) -> list[str]:
@@ -67,47 +66,6 @@ def align_lines(
             line.end = None
 
     _fill_missing(lines, duration)
-    return lines
-
-
-def insert_instrumental_lines(
-    lines: list[LyricLine],
-    segments: list[tuple[float, float]],
-    duration: float,
-    min_gap: float = MIN_INSTRUMENTAL_GAP_SECONDS,
-) -> list[LyricLine]:
-    if not segments or duration <= 0:
-        return lines
-    lyric_lines = [line for line in lines if not is_instrumental_text(line.text)]
-    if not lyric_lines:
-        return lines
-
-    minimum = max(0.0, min_gap)
-    gaps: list[tuple[float, float]] = []
-    cursor = 0.0
-    for segment_start, segment_end in sorted(segments):
-        start = max(0.0, min(segment_start, duration))
-        end = max(start, min(segment_end, duration))
-        if start > cursor and start - cursor >= minimum:
-            gaps.append((cursor, start))
-        cursor = max(cursor, end)
-    if duration > cursor and duration - cursor >= minimum:
-        gaps.append((cursor, duration))
-
-    notes: list[LyricLine] = []
-    for start, end in gaps:
-        note_start = round(start, 2)
-        note_end = round(end, 2)
-        if note_end > note_start:
-            notes.append(LyricLine(text=INSTRUMENTAL_SYMBOL, start=note_start, end=note_end))
-
-    lines[:] = sorted(
-        [*lyric_lines, *notes],
-        key=lambda line: (
-            line.start is None,
-            line.start if line.start is not None else 0.0,
-        ),
-    )
     return lines
 
 
