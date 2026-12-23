@@ -1,7 +1,7 @@
 # LyricSync – Copyright © by eMBeOeL 2026 – unterstützt von Vibe. Alle Rechte vorbehalten.
 from __future__ import annotations
 
-from .model import LyricLine
+from .model import TRANSLATION_INDEX_TAG, LyricLine
 
 
 def format_timestamp(seconds: float) -> str:
@@ -17,6 +17,17 @@ def format_time_string(seconds: float) -> str:
     return stamp[1:-1]
 
 
+def _translation_indexes(lines: list[LyricLine]) -> list[int]:
+    indexes: list[int] = []
+    position = 0
+    for line in lines:
+        position += 1
+        if line.translation:
+            indexes.append(position)
+            position += 1
+    return indexes
+
+
 def render(
     lines: list[LyricLine],
     title: str | None = None,
@@ -28,6 +39,10 @@ def render(
     if artist:
         out.append(f"[ar:{artist}]")
     out.append("[re:lyricsync]")
+    translation_indexes = _translation_indexes(lines)
+    if translation_indexes:
+        indexes = ",".join(str(index) for index in translation_indexes)
+        out.append(f"[{TRANSLATION_INDEX_TAG}:{indexes}]")
     if lines:
         out.append("[offset:0]")
     out.append("")

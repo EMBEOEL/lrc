@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from lyricsync.lrc import format_timestamp, render
+from lyricsync.lyrics import parse_lyrics_text
 from lyricsync.model import LyricLine
 
 
@@ -32,3 +33,26 @@ def test_render_without_translation():
     out = render(lines)
     assert "[00:01.00] Line" in out
     assert out.count("[00:01.00]") == 1
+
+
+def test_same_timestamp_lines_without_metadata_stay_separate():
+    lines = parse_lyrics_text("[00:10.00] First\n[00:10.00] Second\n")
+
+    assert len(lines) == 2
+    assert [line.text for line in lines] == ["First", "Second"]
+    assert all(line.translation is None for line in lines)
+
+
+def test_translation_roundtrip_preserves_identical_timestamps():
+    lines = [
+        LyricLine(text="First", start=10.0, translation="Erste"),
+        LyricLine(text="Second", start=10.0),
+        LyricLine(text="Third", start=20.0, translation="Dritte"),
+    ]
+
+    result = parse_lyrics_text(render(lines))
+
+    assert len(result) == 3
+    assert [line.text for line in result] == ["First", "Second", "Third"]
+    assert [line.translation for line in result] == ["Erste", None, "Dritte"]
+    assert [line.start for line in result] == [10.0, 10.0, 20.0]

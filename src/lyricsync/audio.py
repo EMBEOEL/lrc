@@ -169,6 +169,36 @@ def detect_voice_segments(
     ]
 
 
+def _allocate_line_counts(count: int, spans: list[float]) -> list[int]:
+    if count <= 0 or not spans:
+        return [0] * len(spans)
+    if count <= len(spans):
+        counts = [0] * len(spans)
+        order = sorted(range(len(spans)), key=lambda index: spans[index], reverse=True)
+        for index in order[:count]:
+            counts[index] = 1
+        return counts
+
+    counts = [1] * len(spans)
+    remaining = count - len(spans)
+    total = sum(spans)
+    if total > 0:
+        exact = [remaining * max(span, 0.0) / total for span in spans]
+    else:
+        exact = [remaining / len(spans)] * len(spans)
+    extra = [int(value) for value in exact]
+    counts = [base + additional for base, additional in zip(counts, extra)]
+    left = count - sum(counts)
+    order = sorted(
+        range(len(spans)),
+        key=lambda index: exact[index] - extra[index],
+        reverse=True,
+    )
+    for index in order[:left]:
+        counts[index] += 1
+    return counts
+
+
 def distribute_lines_over_segments(
     count: int, segments: list[tuple[float, float]], duration: float
 ) -> list[tuple[float, float]]:
@@ -179,15 +209,12 @@ def distribute_lines_over_segments(
         return [(i * slot, (i + 1) * slot) for i in range(count)]
 
     spans = [end - start for start, end in segments]
-    total = sum(spans) or 1.0
-    per_segment = [max(1, round(count * span / total)) for span in spans]
-    while sum(per_segment) > count:
-        per_segment[per_segment.index(max(per_segment))] -= 1
-    while sum(per_segment) < count:
-        per_segment[per_segment.index(min(per_segment))] += 1
+    allocations = _allocate_line_counts(count, spans)
 
     result: list[tuple[float, float]] = []
-    for (start, end), slots in zip(segments, per_segment):
+    for (start, end), slots in zip(segments, allocations):
+        if slots <= 0:
+            continue
         slot = (end - start) / slots
         for i in range(slots):
             result.append((start + i * slot, start + (i + 1) * slot))
@@ -225,17 +252,14 @@ def align_by_voice(
 
     estimates = [estimate_line_duration(line.text) for line in lines]
     spans = [end - start for start, end in segments]
-    total_voice = sum(spans) or 1.0
-    per_segment = [max(1, round(len(lines) * span / total_voice)) for span in spans]
-    while sum(per_segment) > len(lines):
-        per_segment[per_segment.index(max(per_segment))] -= 1
-    while sum(per_segment) < len(lines):
-        per_segment[per_segment.index(min(per_segment))] += 1
+    allocations = _allocate_line_counts(len(lines), spans)
 
     index = 0
-    for (start, end), group_size in zip(segments, per_segment):
+    for (start, end), group_size in zip(segments, allocations):
         if index >= len(lines):
             break
+        if group_size <= 0:
+            continue
         group = lines[index:index + group_size]
         durations = estimates[index:index + len(group)]
         index += len(group)

@@ -17,18 +17,10 @@ nicht separat synchronisiert).
   Wort-für-Wort-Transkription (faster-whisper) per Fuzzy-Matching auf die
   Audiodatei ausgerichtet. Ohne Whisper erkennt die App Gesangsabschnitte per
   Sprachaktivitäts-Analyse und verteilt die Zeilen automatisch darauf.
-- **Instrumentalpassagen mit ♪**: Optional in *Extras → Einstellungen*
-  aktivieren. Beim Auto-Sync erhalten gesangsfreie Passagen ab 2 Sekunden –
-  einschließlich Intro und Outro – eine eigene ♪-Zeile. Kürzere Pausen bleiben
-  frei, und vorhandene ♪-Zeilen werden bei erneuter Synchronisation ersetzt
-  statt dupliziert. Die Notenzeilen werden nicht übersetzt.
-- **Manuelle Instrumentalpassagen**: *Bearbeiten → ♪ Instrumentalpassagen
-  automatisch erkennen* führt die Erkennung einmalig aus, ohne die
-  Liedtext-Zeitstempel zu verändern. Vorhandene ♪-Zeilen werden dabei nach
-  Rückfrage ersetzt. Über *Bearbeiten → ♪ Instrumentalpassage
-  manuell einfügen…* oder den Knopf *♪ Instrumental* lässt sich eine Passage
-  mit eigenem Start und Ende festlegen; vorgegeben sind die aktuelle
-  Abspielposition und vier Sekunden Dauer.
+- **Instrumentalpassagen im manuellen Sync**: **Umschalt + Leertaste** fügt
+  an der aktuellen Abspielposition eine ♪-Zeile ein und wählt die nächste
+  Liedtextzeile. Die nächste normale **Leertaste** setzt deren Zeit und
+  beendet die ♪-Passage automatisch. Die Notenzeilen werden nicht übersetzt.
 - **Songtext online suchen**: Suche über [lrclib.net](https://lrclib.net) –
   nach Interpret/Titel oder frei. Bereits synchronisierte Liedtexte werden mit
   Zeitstempeln übernommen. Wenn keine Internetverbindung besteht, kann der
@@ -137,7 +129,10 @@ lyricsync gui
 Für perfekte Ergebnisse von Hand: *Extras → Manuell synchronisieren*
 (F6) oder der Toolbar-Knopf **✋ Manuell syncen**. Die Wiedergabe startet,
 und bei jedem Tastendruck auf die **Leertaste** wird die aktuelle Abspielzeit
-in die ausgewählte Zeile geschrieben und die nächste Zeile ausgewählt.
+in die ausgewählte Liedtextzeile geschrieben und die nächste Zeile ausgewählt.
+**Umschalt + Leertaste** fügt stattdessen eine ♪-Zeile für eine
+Instrumentalpassage ein und wählt die nächste Liedtextzeile. Deren nächste
+normale Leertaste setzt gleichzeitig das Ende der ♪-Passage.
 **Rücktaste** springt eine Zeile zurück (zum Korrigieren), der
 **Pause-Knopf** pausiert, **Esc** beendet den Modus. Änderungen werden
 automatisch gespeichert.
@@ -162,7 +157,8 @@ Datei-Dialoge öffnen standardmäßig im Ordner *Musik* (bzw. *Music*).
 | `F6` | Sync-Modus (manuell synchronisieren) |
 | `F8` | Übersetzen |
 | `F9` | Auto-Sync |
-| `Leertaste` | Wiedergabe/Pause |
+| `Leertaste` | Wiedergabe/Pause; im Sync-Modus Liedtextzeit setzen |
+| `Umschalt+Leertaste` | Im Sync-Modus ♪ für eine Instrumentalpassage einfügen |
 | `Entf` | Zeile löschen |
 
 ## CLI
@@ -228,6 +224,7 @@ lyricsync sync song.mp3 lyrics.txt --engine deepl
 ```lrc
 [ti:Song]
 [re:lyricsync]
+[x-lyricsync-translations:1,3]
 [offset:0]
 
 [00:12.35] I walk a lonely road
@@ -235,6 +232,10 @@ lyricsync sync song.mp3 lyrics.txt --engine deepl
 [00:15.20] The only one that I have ever known
 [00:15.20] Der einzige, den ich je gekannt habe
 ```
+
+Das Metadatum `x-lyricsync-translations` markiert Übersetzungszeilen eindeutig.
+Ältere Dateien ohne diese Markierung werden nicht mehr allein aufgrund
+identischer Zeitstempel als Original und Übersetzung zusammengeführt.
 
 Zusätzlich entsteht `song.de.txt` mit nur den übersetzten Zeilen:
 
