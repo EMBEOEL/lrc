@@ -8,7 +8,7 @@ from pathlib import Path
 from .align import align_lines
 from .lrc import render
 from .lyrics import parse_lyrics
-from .model import LyricLine, Word
+from .model import LyricLine, Word, is_instrumental_text
 from .translate import TranslationError, translate_lines
 
 
@@ -37,7 +37,10 @@ def apply_offset(lines: list[LyricLine], offset: float) -> None:
 
 
 def _add_translation(lines: list[LyricLine], args) -> None:
-    texts = [line.text for line in lines]
+    pending = [line for line in lines if not is_instrumental_text(line.text)]
+    if not pending:
+        return
+    texts = [line.text for line in pending]
     try:
         translations = translate_lines(texts, target=args.lang, source=args.source, engine=args.engine)
     except TranslationError as exc:
@@ -45,7 +48,7 @@ def _add_translation(lines: list[LyricLine], args) -> None:
         if args.engine in ("api", "deepl", "mistral", "openai"):
             raise
         return
-    for line, translation in zip(lines, translations):
+    for line, translation in zip(pending, translations):
         line.translation = translation
 
 

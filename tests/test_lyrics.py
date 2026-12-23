@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from lyricsync.lyrics import has_timestamps, parse_lyrics
+from lyricsync.lyrics import has_timestamps, parse_lyrics, parse_lyrics_text
 
 
 def test_parse_plain_text(tmp_path):
@@ -45,3 +45,12 @@ def test_parse_lrc_section_markers_ignored(tmp_path):
     )
     lines = parse_lyrics(f)
     assert [line.text for line in lines] == ["Real line"]
+
+
+def test_parse_instrumental_symbol_is_not_a_translation():
+    lines = parse_lyrics_text("[00:05.00] Hello\n[00:05.00] ♪\n")
+
+    assert len(lines) == 2
+    assert lines[0].text == "Hello"
+    assert lines[0].translation is None
+    assert lines[1].text == "♪"

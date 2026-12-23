@@ -4,7 +4,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from .model import LyricLine
+from .model import LyricLine, is_instrumental_text
 
 LRC_TIMESTAMP = re.compile(r"\[(\d+):(\d+(?:[.:]\d+)?)\]")
 SECTION_MARKER = re.compile(r"^[\[\(](?![0-9]+:)[^\]\)]*[\]\)]$")
@@ -56,6 +56,8 @@ def parse_lyrics_text(raw: str) -> list[LyricLine]:
                     previous is not None
                     and previous.start == stamp
                     and previous.translation is None
+                    and not is_instrumental_text(previous.text)
+                    and not is_instrumental_text(plain)
                     and len(stamps) == 1
                 ):
                     previous.translation = plain

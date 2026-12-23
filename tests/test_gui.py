@@ -1,5 +1,9 @@
 from __future__ import annotations
 
+import queue
+from pathlib import Path
+from types import SimpleNamespace
+
 import pytest
 
 try:
@@ -7,7 +11,7 @@ try:
 except ImportError as exc:
     pytest.skip(f"tkinter ist nicht verfügbar: {exc}", allow_module_level=True)
 
-from lyricsync import gui
+from lyricsync import cli, gui
 from lyricsync.model import LyricLine
 
 
@@ -77,3 +81,75 @@ def test_line_edit_dialog_builds_widgets_before_modal_grab(monkeypatch):
     assert dialog.result is None
     assert events[-3:] == ["visibility", "grab", "wait"]
     assert events.index("grab") > max(index for index, event in enumerate(events) if event == "widget")
+
+
+def test_sync_worker_adds_instrumental_lines_when_enabled(monkeypatch):
+    app = gui.LyricsSyncApp.__new__(gui.LyricsSyncApp)
+    app.settings = {"instrumental_lines": True, "whisper_model": "small"}
+    app.analysis = SimpleNamespace(
+        duration=30.0,
+        voice_segments=[(5.0, 10.0), (20.0, 25.0)],
+    )
+    app.queue = queue.Queue()
+    lines = [
+        LyricLine(text="first"),
+        LyricLine(text="second"),
+        LyricLine(text="♪", start=0.0, end=5.0),
+    ]
+
+    def no_whisper(*args):
+        raise ImportError
+
+    def align_lines(lyric_lines, segments, duration):
+        for line, start in zip(lyric_lines, (5.0, 20.0)):
+            line.start = start
+            line.end = start + 5.0
+
+    monkeypatch.setattr(cli, "transcribe", no_whisper)
+    monkeypatch.setattr(gui, "align_by_voice", align_lines)
+
+    app._sync_worker(Path("song.wav"), lines)
+
+    messages = []
+    while not app.queue.empty():
+        messages.append(app.queue.get_nowait())
+    result = next(message[1] for message in messages if message[0] == "lines_ready")
+    assert [(line.text, line.start, line.end) for line in result] == [
+        ("♪", 0.0, 5.0),
+        ("first", 5.0, 10.0),
+        ("♪", 10.0, 20.0),
+        ("second", 20.0, 25.0),
+        ("♪", 25.0, 30.0),
+    ]
+
+
+def test_sync_worker_without_instrumental_setting_preserves_existing_notes(monkeypatch):
+    app = gui.LyricsSyncApp.__new__(gui.LyricsSyncApp)
+    app.settings = {"whisper_model": "small"}
+    app.analysis = SimpleNamespace(duration=30.0, voice_segments=[(5.0, 10.0)])
+    app.queue = queue.Queue()
+    lines = [
+        LyricLine(text="♪", start=0.0, end=5.0),
+        LyricLine(text="first"),
+    ]
+
+    def no_whisper(*args):
+        raise ImportError
+
+    def align_lines(lyric_lines, segments, duration):
+        lyric_lines[0].start = 5.0
+        lyric_lines[0].end = 10.0
+
+    monkeypatch.setattr(cli, "transcribe", no_whisper)
+    monkeypatch.setattr(gui, "align_by_voice", align_lines)
+
+    app._sync_worker(Path("song.wav"), lines)
+
+    messages = []
+    while not app.queue.empty():
+        messages.append(app.queue.get_nowait())
+    result = next(message[1] for message in messages if message[0] == "lines_ready")
+    assert [(line.text, line.start, line.end) for line in result] == [
+        ("♪", 0.0, 5.0),
+        ("first", 5.0, 10.0),
+    ]

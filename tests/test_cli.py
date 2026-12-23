@@ -4,6 +4,7 @@ import argparse
 from pathlib import Path
 
 from lyricsync import cli
+from lyricsync.model import LyricLine
 
 
 def _translate_args(**overrides):
@@ -19,6 +20,23 @@ def _translate_args(**overrides):
     )
     defaults.update(overrides)
     return argparse.Namespace(**defaults)
+
+
+def test_add_translation_skips_instrumental_lines(monkeypatch):
+    lines = [LyricLine(text="Hello"), LyricLine(text="♪")]
+    seen = []
+
+    def fake_translate(texts, target, source, engine):
+        seen.extend(texts)
+        return ["Hallo"]
+
+    monkeypatch.setattr(cli, "translate_lines", fake_translate)
+
+    cli._add_translation(lines, _translate_args())
+
+    assert seen == ["Hello"]
+    assert lines[0].translation == "Hallo"
+    assert lines[1].translation is None
 
 
 def test_cmd_translate_writes_translation_file_by_default(tmp_path, monkeypatch):

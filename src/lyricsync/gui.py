@@ -17,7 +17,7 @@ from . import exporters, fetch, updater, webtranslate
 from .audio import AudioError, VoiceAnalysis, align_by_voice, analyze_voice
 from .lrc import format_time_string, render
 from .lyrics import has_timestamps, parse_lyrics_text, parse_time_string
-from .model import LyricLine
+from .model import LyricLine, is_instrumental_text
 from .player import AudioPlayer, PlaybackError
 from .translate import TranslationError, translate_lines
 from .webtranslate import WebTranslationError
@@ -44,6 +44,7 @@ def load_settings() -> dict:
             "whisper_model": "small",
             "translation_engine": "auto",
             "auto_translate": True,
+            "instrumental_lines": False,
         }
 
 
@@ -306,7 +307,6 @@ class SettingsDialog(tk.Toplevel):
         self.title("Einstellungen")
         self.resizable(False, False)
         self.transient(master.winfo_toplevel())
-        self.grab_set()
         self.on_save = on_save
 
         ttk.Label(self, text="Übersetzungs-Engine:", font=("TkDefaultFont", 10, "bold")).pack(anchor="w", padx=14, pady=(14, 4))
@@ -326,6 +326,13 @@ class SettingsDialog(tk.Toplevel):
             self,
             text="Englische Songs nach Auto-Sync automatisch übersetzen",
             variable=self.auto_var,
+        ).pack(anchor="w", padx=20, pady=(8, 0))
+
+        self.instrumental_var = tk.BooleanVar(value=settings.get("instrumental_lines", False))
+        ttk.Checkbutton(
+            self,
+            text="Instrumentalpassagen ab 2 Sekunden nach Auto-Sync mit ♪ kennzeichnen",
+            variable=self.instrumental_var,
         ).pack(anchor="w", padx=20, pady=(8, 0))
 
         form = ttk.Frame(self)
@@ -362,11 +369,14 @@ class SettingsDialog(tk.Toplevel):
         ttk.Button(buttons, text="Speichern", command=self._save).pack(side="right", padx=4)
         ttk.Button(buttons, text="Abbrechen", command=self.destroy).pack(side="right")
         self.bind("<Escape>", lambda event: self.destroy())
+        self.wait_visibility()
+        self.grab_set()
 
     def _save(self) -> None:
         self.on_save({
             "translation_engine": self.engine_var.get(),
             "auto_translate": self.auto_var.get(),
+            "instrumental_lines": self.instrumental_var.get(),
             "target_lang": self.lang_var.get().strip().lower() or "de",
             "whisper_model": self.model_var.get().strip() or "small",
             "deepl_api_key": self.deepl_key_var.get().strip(),
@@ -729,7 +739,7 @@ class LyricsSyncApp:
         for line in self.lines:
             line.translation = None
         self.refresh_table()
-        pending = [line for line in self.lines if line.text]
+        pending = [line for line in self.lines if line.text and not is_instrumental_text(line.text)]
         self.translate_button.state(["disabled"])
         self._run_worker(self._translate_worker, pending)
 
@@ -795,7 +805,10 @@ class LyricsSyncApp:
             return
         if not self.settings.get("auto_translate", True):
             return
-        pending = [line for line in self.lines if line.text and not line.translation]
+        pending = [
+            line for line in self.lines
+            if line.text and not line.translation and not is_instrumental_text(line.text)
+        ]
         if not pending:
             return
         if not webtranslate.looks_english(" ".join(line.text for line in pending)):
@@ -845,12 +858,17 @@ class LyricsSyncApp:
         analysis = self.analysis
         if analysis is None:
             analysis = analyze_voice(audio_path)
+        lyric_lines = [line for line in lines if not is_instrumental_text(line.text)]
         if words:
             from .align import align_lines
 
-            align_lines(lines, words, analysis.duration)
+            align_lines(lyric_lines, words, analysis.duration)
         else:
-            align_by_voice(lines, analysis.voice_segments, analysis.duration)
+            align_by_voice(lyric_lines, analysis.voice_segments, analysis.duration)
+        if self.settings.get("instrumental_lines", False):
+            from .align import insert_instrumental_lines
+
+            insert_instrumental_lines(lines, analysis.voice_segments, analysis.duration)
         self.queue.put(("lines_ready", lines, f"Automatisch synchronisiert ({method}). LRC gespeichert."))
 
     # ------------------------------------------------------------- translation
@@ -859,7 +877,10 @@ class LyricsSyncApp:
         if not self.lines:
             messagebox.showwarning("Hinweis", "Keine Textzeilen vorhanden.")
             return
-        pending = [line for line in self.lines if line.text and not line.translation]
+        pending = [
+            line for line in self.lines
+            if line.text and not line.translation and not is_instrumental_text(line.text)
+        ]
         if not pending:
             self._set_status("Alle Zeilen sind bereits übersetzt.")
             return
@@ -1060,7 +1081,7 @@ class LyricsSyncApp:
         if not self.lines:
             messagebox.showwarning("Hinweis", "Keine Textzeilen vorhanden.")
             return
-        pending = [line for line in self.lines if line.text]
+        pending = [line for line in self.lines if line.text and not is_instrumental_text(line.text)]
         if not pending:
             messagebox.showwarning("Hinweis", "Keine Textzeilen zum Übersetzen vorhanden.")
             return
