@@ -153,3 +153,116 @@ def test_sync_worker_without_instrumental_setting_preserves_existing_notes(monke
         ("♪", 0.0, 5.0),
         ("first", 5.0, 10.0),
     ]
+
+
+def test_instrumental_dialog_validates_time_range(monkeypatch):
+    dialog = gui.InstrumentalDialog.__new__(gui.InstrumentalDialog)
+    dialog.result = None
+    dialog.start_var = SimpleNamespace(get=lambda: "00:10.00")
+    dialog.end_var = SimpleNamespace(get=lambda: "00:05.00")
+    warnings = []
+    monkeypatch.setattr(
+        gui.messagebox,
+        "showwarning",
+        lambda *args, **kwargs: warnings.append(args),
+    )
+
+    dialog._ok()
+
+    assert dialog.result is None
+    assert len(warnings) == 1
+
+    dialog.end_var = SimpleNamespace(get=lambda: "00:15.00")
+    destroyed = []
+    dialog.destroy = lambda: destroyed.append(True)
+
+    dialog._ok()
+
+    assert dialog.result == (10.0, 15.0)
+    assert destroyed == [True]
+
+
+def test_insert_instrumental_adds_sorted_note_from_dialog(monkeypatch):
+    app = gui.LyricsSyncApp.__new__(gui.LyricsSyncApp)
+    app.root = object()
+    app.player = SimpleNamespace(loaded=True, position=lambda: 10.0, duration=30.0)
+    app.analysis = SimpleNamespace(duration=30.0)
+    app.lines = [
+        LyricLine(text="before", start=5.0, end=6.0),
+        LyricLine(text="after", start=20.0, end=21.0),
+    ]
+    events = []
+    app.refresh_table = lambda: events.append("refresh")
+    app.draw_waveform = lambda: events.append("waveform")
+    app._select_index = lambda index: events.append(("select", index))
+    app.mark_dirty = lambda status: events.append(("dirty", status))
+
+    class Dialog:
+        def __init__(self, master, start, end):
+            events.append(("dialog", start, end))
+            self.result = (12.0, 18.0)
+
+    monkeypatch.setattr(gui, "InstrumentalDialog", Dialog)
+
+    app.insert_instrumental()
+
+    assert events[0] == ("dialog", 10.0, 14.0)
+    assert [(line.text, line.start, line.end) for line in app.lines] == [
+        ("before", 5.0, 6.0),
+        ("♪", 12.0, 18.0),
+        ("after", 20.0, 21.0),
+    ]
+    assert ("select", 1) in events
+    assert ("dirty", "Instrumentalpassage mit ♪ eingefügt.") in events
+
+
+def test_detect_instrumental_preserves_lyric_times():
+    app = gui.LyricsSyncApp.__new__(gui.LyricsSyncApp)
+    app.root = object()
+    app.analysis = SimpleNamespace(
+        duration=30.0,
+        voice_segments=[(5.0, 10.0), (20.0, 25.0)],
+    )
+    app.lines = [
+        LyricLine(text="first", start=5.0, end=10.0),
+        LyricLine(text="second", start=20.0, end=25.0),
+    ]
+    events = []
+    app._set_status = lambda status: events.append(("status", status))
+    app.refresh_table = lambda: events.append("refresh")
+    app.draw_waveform = lambda: events.append("waveform")
+    app.mark_dirty = lambda status: events.append(("dirty", status))
+
+    app.detect_instrumental()
+
+    assert [(line.text, line.start, line.end) for line in app.lines] == [
+        ("♪", 0.0, 5.0),
+        ("first", 5.0, 10.0),
+        ("♪", 10.0, 20.0),
+        ("second", 20.0, 25.0),
+        ("♪", 25.0, 30.0),
+    ]
+    assert ("dirty", "3 ♪-Zeilen für Instrumentalpassagen gesetzt.") in events
+
+
+def test_detect_instrumental_keeps_existing_notes_when_cancelled(monkeypatch):
+    app = gui.LyricsSyncApp.__new__(gui.LyricsSyncApp)
+    app.root = object()
+    app.analysis = SimpleNamespace(duration=30.0, voice_segments=[(5.0, 10.0)])
+    app.lines = [
+        LyricLine(text="♪", start=1.0, end=4.0),
+        LyricLine(text="first", start=5.0, end=10.0),
+    ]
+    before = [(line.text, line.start, line.end) for line in app.lines]
+    calls = []
+    monkeypatch.setattr(
+        gui.messagebox,
+        "askyesno",
+        lambda *args, **kwargs: calls.append(args) or False,
+        raising=False,
+    )
+
+    app.detect_instrumental()
+
+    assert len(calls) == 1
+    assert [(line.text, line.start, line.end) for line in app.lines] == before

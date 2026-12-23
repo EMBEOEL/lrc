@@ -17,7 +17,7 @@ from . import exporters, fetch, updater, webtranslate
 from .audio import AudioError, VoiceAnalysis, align_by_voice, analyze_voice
 from .lrc import format_time_string, render
 from .lyrics import has_timestamps, parse_lyrics_text, parse_time_string
-from .model import LyricLine, is_instrumental_text
+from .model import INSTRUMENTAL_SYMBOL, LyricLine, is_instrumental_text
 from .player import AudioPlayer, PlaybackError
 from .translate import TranslationError, translate_lines
 from .webtranslate import WebTranslationError
@@ -103,6 +103,62 @@ class LineEditDialog(tk.Toplevel):
             messagebox.showwarning("Hinweis", "Der Zeilentext darf nicht leer sein.", parent=self)
             return
         self.result = (start, text, self.trans_widget.get("1.0", "end").strip())
+        self.destroy()
+
+
+class InstrumentalDialog(tk.Toplevel):
+    def __init__(self, master, start: float, end: float):
+        super().__init__(master)
+        self.title("Instrumentalpassage einfügen")
+        self.resizable(False, False)
+        self.transient(master.winfo_toplevel())
+        self.result: tuple[float, float] | None = None
+
+        ttk.Label(
+            self,
+            text="Die ♪-Zeile markiert eine Passage ohne Gesang.",
+        ).grid(row=0, column=0, columnspan=2, sticky="w", padx=6, pady=(8, 4))
+        ttk.Label(self, text="Start (mm:ss.xx):").grid(row=1, column=0, sticky="e", padx=6, pady=4)
+        self.start_var = tk.StringVar(value=format_time_string(start))
+        ttk.Entry(self, textvariable=self.start_var, width=12).grid(
+            row=1, column=1, sticky="w", padx=6, pady=4
+        )
+        ttk.Label(self, text="Ende (mm:ss.xx):").grid(row=2, column=0, sticky="e", padx=6, pady=4)
+        self.end_var = tk.StringVar(value=format_time_string(end))
+        ttk.Entry(self, textvariable=self.end_var, width=12).grid(
+            row=2, column=1, sticky="w", padx=6, pady=4
+        )
+
+        buttons = ttk.Frame(self)
+        buttons.grid(row=3, column=0, columnspan=2, pady=8)
+        ttk.Button(buttons, text="OK", command=self._ok).pack(side="left", padx=4)
+        ttk.Button(buttons, text="Abbrechen", command=self.destroy).pack(side="left", padx=4)
+        self.bind("<Return>", lambda event: self._ok())
+        self.bind("<Escape>", lambda event: self.destroy())
+        self.wait_visibility()
+        self.grab_set()
+        self.wait_window()
+
+    def _ok(self) -> None:
+        start = parse_time_string(self.start_var.get())
+        end = parse_time_string(self.end_var.get())
+        if start is None or end is None:
+            messagebox.showwarning(
+                "Hinweis",
+                "Bitte Start und Ende im Format mm:ss.xx eingeben.",
+                parent=self,
+            )
+            return
+        start = round(start, 2)
+        end = round(end, 2)
+        if end <= start:
+            messagebox.showwarning(
+                "Hinweis",
+                "Das Ende muss nach dem Start liegen.",
+                parent=self,
+            )
+            return
+        self.result = (start, end)
         self.destroy()
 
 
@@ -440,6 +496,14 @@ class LyricsSyncApp:
         edit_menu.add_command(label="Zeit übernehmen (an Abspielposition)", command=self.tap_time, accelerator="F5")
         edit_menu.add_separator()
         edit_menu.add_command(label="Zeile darunter einfügen", command=lambda: self.insert_line(after=True))
+        edit_menu.add_command(
+            label="♪ Instrumentalpassage manuell einfügen…",
+            command=self.insert_instrumental,
+        )
+        edit_menu.add_command(
+            label="♪ Instrumentalpassagen automatisch erkennen",
+            command=self.detect_instrumental,
+        )
         edit_menu.add_command(label="Zeile löschen", command=self.delete_line, accelerator="Entf")
         edit_menu.add_command(label="Gesamten Text löschen…", command=self.clear_all_lines)
         edit_menu.add_command(label="Alle Übersetzungen entfernen", command=self.clear_translations)
@@ -549,6 +613,7 @@ class LyricsSyncApp:
         ttk.Button(button_bar, text="+0,1 s", width=7, command=lambda: self.nudge_selected(0.1)).pack(side="left", padx=2)
         ttk.Button(button_bar, text="Bearbeiten", command=self.edit_selected).pack(side="left", padx=2)
         ttk.Button(button_bar, text="Zeile einfügen", command=lambda: self.insert_line(after=True)).pack(side="left", padx=2)
+        ttk.Button(button_bar, text="♪ Instrumental", command=self.insert_instrumental).pack(side="left", padx=2)
         ttk.Button(button_bar, text="Zeile löschen", command=self.delete_line).pack(side="left", padx=2)
         ttk.Button(button_bar, text="Alle verschieben…", command=self.shift_all).pack(side="left", padx=2)
 
@@ -1039,6 +1104,102 @@ class LyricsSyncApp:
         self.draw_waveform()
         self._select_index(position)
         self.mark_dirty("Zeile eingefügt.")
+
+    def insert_instrumental(self) -> None:
+        position = self.player.position() if self.player.loaded else 0.0
+        duration = self.analysis.duration if self.analysis is not None else self.player.duration
+        default_end = position + 4.0
+        if duration > 0:
+            default_end = max(position, min(default_end, duration))
+        dialog = InstrumentalDialog(self.root, position, default_end)
+        if dialog.result is None:
+            return
+        start, end = dialog.result
+        if duration > 0 and end > duration:
+            messagebox.showwarning(
+                "Hinweis",
+                f"Das Ende liegt außerhalb der Audiodatei (Länge: {format_time_string(duration)}).",
+                parent=self.root,
+            )
+            return
+        if any(
+            is_instrumental_text(line.text) and line.start == start
+            for line in self.lines
+        ):
+            messagebox.showwarning(
+                "Hinweis",
+                "An dieser Startposition existiert bereits eine ♪-Zeile.",
+                parent=self.root,
+            )
+            return
+
+        new_line = LyricLine(text=INSTRUMENTAL_SYMBOL, start=start, end=end)
+        self.lines.append(new_line)
+        self.lines.sort(
+            key=lambda line: (
+                line.start is None,
+                line.start if line.start is not None else 0.0,
+            )
+        )
+        self.refresh_table()
+        self.draw_waveform()
+        self._select_index(self.lines.index(new_line))
+        self.mark_dirty("Instrumentalpassage mit ♪ eingefügt.")
+
+    def detect_instrumental(self) -> None:
+        if not self.lines:
+            messagebox.showwarning("Hinweis", "Zuerst einen Songtext laden.", parent=self.root)
+            return
+        if self.analysis is None:
+            messagebox.showwarning(
+                "Hinweis",
+                "Zuerst eine Audiodatei öffnen, damit Gesangspausen erkannt werden können.",
+                parent=self.root,
+            )
+            return
+        if not self.analysis.voice_segments:
+            messagebox.showwarning(
+                "Hinweis",
+                "Keine Gesangsabschnitte erkannt; Instrumentalpassagen können nicht bestimmt werden.",
+                parent=self.root,
+            )
+            return
+        if any(is_instrumental_text(line.text) for line in self.lines):
+            if not messagebox.askyesno(
+                "Instrumentalpassagen erkennen",
+                "Vorhandene ♪-Zeilen werden durch die Erkennung ersetzt. Fortfahren?",
+                parent=self.root,
+            ):
+                return
+
+        from .align import insert_instrumental_lines
+
+        before = [
+            (line.text, line.start, line.end, line.translation)
+            for line in self.lines
+        ]
+        insert_instrumental_lines(
+            self.lines,
+            self.analysis.voice_segments,
+            self.analysis.duration,
+        )
+        after = [
+            (line.text, line.start, line.end, line.translation)
+            for line in self.lines
+        ]
+        if before == after:
+            self._set_status("Keine Änderungen – keine Instrumentalpassagen ab 2 Sekunden gefunden.")
+            return
+
+        self.refresh_table()
+        self.draw_waveform()
+        count = sum(1 for line in self.lines if is_instrumental_text(line.text))
+        status = (
+            f"{count} ♪-Zeilen für Instrumentalpassagen gesetzt."
+            if count
+            else "Keine Instrumentalpassagen ab 2 Sekunden gefunden."
+        )
+        self.mark_dirty(status)
 
     def delete_line(self) -> None:
         index = self._selected_index()
