@@ -22,6 +22,13 @@ nicht separat synchronisiert).
   einschließlich Intro und Outro – eine eigene ♪-Zeile. Kürzere Pausen bleiben
   frei, und vorhandene ♪-Zeilen werden bei erneuter Synchronisation ersetzt
   statt dupliziert. Die Notenzeilen werden nicht übersetzt.
+- **Manuelle Instrumentalpassagen**: *Bearbeiten → ♪ Instrumentalpassagen
+  automatisch erkennen* führt die Erkennung einmalig aus, ohne die
+  Liedtext-Zeitstempel zu verändern. Vorhandene ♪-Zeilen werden dabei nach
+  Rückfrage ersetzt. Über *Bearbeiten → ♪ Instrumentalpassage
+  manuell einfügen…* oder den Knopf *♪ Instrumental* lässt sich eine Passage
+  mit eigenem Start und Ende festlegen; vorgegeben sind die aktuelle
+  Abspielposition und vier Sekunden Dauer.
 - **Songtext online suchen**: Suche über [lrclib.net](https://lrclib.net) –
   nach Interpret/Titel oder frei. Bereits synchronisierte Liedtexte werden mit
   Zeitstempeln übernommen. Wenn keine Internetverbindung besteht, kann der
