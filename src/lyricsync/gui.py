@@ -67,7 +67,6 @@ class LineEditDialog(tk.Toplevel):
         self.title("Zeile bearbeiten")
         self.resizable(False, False)
         self.transient(master.winfo_toplevel())
-        self.grab_set()
         self.result: tuple[float | None, str, str] | None = None
 
         ttk.Label(self, text="Start (mm:ss.xx):").grid(row=0, column=0, sticky="e", padx=6, pady=4)
@@ -92,6 +91,8 @@ class LineEditDialog(tk.Toplevel):
         ttk.Button(buttons, text="Abbrechen", command=self.destroy).pack(side="left", padx=4)
         self.bind("<Return>", lambda event: self._ok())
         self.bind("<Escape>", lambda event: self.destroy())
+        self.wait_visibility()
+        self.grab_set()
         self.wait_window()
 
     def _ok(self) -> None:
