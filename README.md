@@ -17,6 +17,11 @@ nicht separat synchronisiert).
   Wort-für-Wort-Transkription (faster-whisper) per Fuzzy-Matching auf die
   Audiodatei ausgerichtet. Ohne Whisper erkennt die App Gesangsabschnitte per
   Sprachaktivitäts-Analyse und verteilt die Zeilen automatisch darauf.
+- **Instrumentalpassagen mit ♪**: Optional in *Extras → Einstellungen*
+  aktivieren. Beim Auto-Sync erhalten gesangsfreie Passagen ab 2 Sekunden –
+  einschließlich Intro und Outro – eine eigene ♪-Zeile. Kürzere Pausen bleiben
+  frei, und vorhandene ♪-Zeilen werden bei erneuter Synchronisation ersetzt
+  statt dupliziert. Die Notenzeilen werden nicht übersetzt.
 - **Songtext online suchen**: Suche über [lrclib.net](https://lrclib.net) –
   nach Interpret/Titel oder frei. Bereits synchronisierte Liedtexte werden mit
   Zeitstempeln übernommen. Wenn keine Internetverbindung besteht, kann der

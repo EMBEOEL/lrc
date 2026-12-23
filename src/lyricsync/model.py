@@ -3,6 +3,12 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+INSTRUMENTAL_SYMBOL = "♪"
+
+
+def is_instrumental_text(text: str) -> bool:
+    return text.strip() == INSTRUMENTAL_SYMBOL
+
 
 @dataclass
 class Word:
