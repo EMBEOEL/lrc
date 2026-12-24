@@ -104,11 +104,11 @@ def _make_tap_app(positions):
     return app, selected, events
 
 
-def test_alt_space_inserts_note_and_next_space_closes_it():
+def test_control_space_inserts_note_and_next_space_closes_it():
     positions = [10.0]
     app, selected, events = _make_tap_app(positions)
 
-    assert app._on_alt_space(object()) == "break"
+    assert app._on_control_space(object()) == "break"
 
     assert selected[0] == 1
     assert [(line.text, line.start, line.end) for line in app.lines] == [
@@ -127,13 +127,13 @@ def test_alt_space_inserts_note_and_next_space_closes_it():
     assert ("refresh_row", 0) in events
 
 
-def test_alt_space_inserts_after_synchronized_line():
+def test_control_space_inserts_after_synchronized_line():
     positions = [10.0]
     app, selected, _ = _make_tap_app(positions)
     app.lines[0].start = 5.0
     app.lines[0].end = 6.0
 
-    app._on_alt_space(object())
+    app._on_control_space(object())
 
     assert selected[0] == 2
     assert [(line.text, line.start, line.end) for line in app.lines] == [
@@ -149,13 +149,13 @@ def test_alt_space_inserts_after_synchronized_line():
     assert app.lines[2].start == 15.0
 
 
-def test_alt_space_closes_previous_note_when_adding_another():
+def test_control_space_closes_previous_note_when_adding_another():
     positions = [10.0]
     app, selected, _ = _make_tap_app(positions)
-    app._on_alt_space(object())
+    app._on_control_space(object())
 
     positions[0] = 12.0
-    app._on_alt_space(object())
+    app._on_control_space(object())
 
     assert selected[0] == 2
     assert [(line.text, line.start, line.end) for line in app.lines[:2]] == [
@@ -164,11 +164,11 @@ def test_alt_space_closes_previous_note_when_adding_another():
     ]
 
 
-def test_alt_space_does_nothing_outside_tap_mode():
+def test_control_space_does_nothing_outside_tap_mode():
     app, _, _ = _make_tap_app([10.0])
     app.tap_mode = False
     called = []
     app.tap_instrumental = lambda: called.append(True)
 
-    assert app._on_alt_space(object()) is None
+    assert app._on_control_space(object()) is None
     assert called == []
