@@ -17,11 +17,17 @@ nicht separat synchronisiert).
   Wort-für-Wort-Transkription (faster-whisper) per Fuzzy-Matching auf die
   Audiodatei ausgerichtet. Ohne Whisper erkennt die App Gesangsabschnitte per
   Sprachaktivitäts-Analyse und verteilt die Zeilen automatisch darauf.
-- **Instrumentalpassagen im manuellen Sync**: **Strg + Leertaste** fügt
-  hinter der bereits synchronisierten Zeile an der aktuellen Abspielposition
-  eine ♪-Zeile ein und wählt die nächste
-  Liedtextzeile. Die nächste normale **Leertaste** setzt deren Zeit und
-  beendet die ♪-Passage automatisch. Die Notenzeilen werden nicht übersetzt.
+- **Instrumentalpassagen automatisch erkennen**: Nach dem Auto-Sync mit
+  Whisper werden Wortlücken ab 2 Sekunden – einschließlich Intro und Outro –
+  mit ♪ gekennzeichnet. Die Funktion ist standardmäßig aktiviert und lässt
+  sich in *Extras → Einstellungen* abschalten. Vorhandene Liedtextzeilen und
+  manuell gesetzte ♪-Zeilen werden nicht überschrieben oder doppelt belegt.
+  Ohne Whisper-Wortzeiten zeigt die App einen entsprechenden Hinweis.
+- **Instrumentalpassagen im manuellen Sync**: **Strg + Leertaste** oder **N**
+  fügt hinter der bereits synchronisierten Zeile an der aktuellen
+  Abspielposition eine ♪-Zeile ein und wählt die nächste Liedtextzeile. Die
+  nächste normale **Leertaste** setzt deren Zeit und beendet die ♪-Passage
+  automatisch. Die Notenzeilen werden nicht übersetzt.
 - **Songtext online suchen**: Suche über [lrclib.net](https://lrclib.net) –
   nach Interpret/Titel oder frei. Bereits synchronisierte Liedtexte werden mit
   Zeitstempeln übernommen. Wenn keine Internetverbindung besteht, kann der
@@ -131,7 +137,7 @@ Für perfekte Ergebnisse von Hand: *Extras → Manuell synchronisieren*
 (F6) oder der Toolbar-Knopf **✋ Manuell syncen**. Die Wiedergabe startet,
 und bei jedem Tastendruck auf die **Leertaste** wird die aktuelle Abspielzeit
 in die ausgewählte Liedtextzeile geschrieben und die nächste Zeile ausgewählt.
-**Strg + Leertaste** fügt stattdessen eine ♪-Zeile für eine
+**Strg + Leertaste** oder **N** fügt stattdessen eine ♪-Zeile für eine
 Instrumentalpassage hinter der letzten synchronisierten Zeile ein und wählt
 die nächste Liedtextzeile. Deren nächste
 normale Leertaste setzt gleichzeitig das Ende der ♪-Passage.
@@ -160,7 +166,7 @@ Datei-Dialoge öffnen standardmäßig im Ordner *Musik* (bzw. *Music*).
 | `F8` | Übersetzen |
 | `F9` | Auto-Sync |
 | `Leertaste` | Wiedergabe/Pause; im Sync-Modus Liedtextzeit setzen |
-| `Strg+Leertaste` | Im Sync-Modus ♪ für eine Instrumentalpassage einfügen |
+| `Strg+Leertaste` oder `N` | Im Sync-Modus ♪ für eine Instrumentalpassage einfügen |
 | `Entf` | Zeile löschen |
 
 ## CLI

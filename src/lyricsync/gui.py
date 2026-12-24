@@ -44,6 +44,7 @@ def load_settings() -> dict:
             "whisper_model": "small",
             "translation_engine": "auto",
             "auto_translate": True,
+            "instrumental_lines": True,
         }
 
 
@@ -327,6 +328,13 @@ class SettingsDialog(tk.Toplevel):
             variable=self.auto_var,
         ).pack(anchor="w", padx=20, pady=(8, 0))
 
+        self.instrumental_var = tk.BooleanVar(value=settings.get("instrumental_lines", True))
+        ttk.Checkbutton(
+            self,
+            text="Instrumentalpassagen ab 2 Sekunden anhand Whisper-Wortzeiten mit ♪ kennzeichnen",
+            variable=self.instrumental_var,
+        ).pack(anchor="w", padx=20, pady=(8, 0))
+
         form = ttk.Frame(self)
         form.pack(fill="x", padx=14, pady=10)
         ttk.Label(form, text="Zielsprache (z. B. de, en, fr):").grid(row=0, column=0, sticky="w", pady=3)
@@ -368,6 +376,7 @@ class SettingsDialog(tk.Toplevel):
         self.on_save({
             "translation_engine": self.engine_var.get(),
             "auto_translate": self.auto_var.get(),
+            "instrumental_lines": self.instrumental_var.get(),
             "target_lang": self.lang_var.get().strip().lower() or "de",
             "whisper_model": self.model_var.get().strip() or "small",
             "deepl_api_key": self.deepl_key_var.get().strip(),
@@ -562,11 +571,15 @@ class LyricsSyncApp:
         self.root.bind("<F9>", lambda event: self.auto_sync())
         self.root.bind("<space>", self._on_space)
         self.root.bind("<Control-space>", self._on_control_space)
+        self.root.bind("<n>", self._on_note_key)
+        self.root.bind("<N>", self._on_note_key)
         self.root.bind("<BackSpace>", self._on_backspace)
         self.root.bind("<Escape>", self._on_escape)
         self.root.bind("<Delete>", lambda event: self.delete_line())
         self.tree.bind("<space>", self._on_space)
         self.tree.bind("<Control-space>", self._on_control_space)
+        self.tree.bind("<n>", self._on_note_key)
+        self.tree.bind("<N>", self._on_note_key)
         self.tree.bind("<BackSpace>", self._on_backspace)
         self.tree.bind("<Escape>", self._on_escape)
 
@@ -581,6 +594,12 @@ class LyricsSyncApp:
         return "break"
 
     def _on_control_space(self, event) -> str | None:
+        if not self.tap_mode:
+            return None
+        self.tap_instrumental()
+        return "break"
+
+    def _on_note_key(self, event) -> str | None:
         if not self.tap_mode:
             return None
         self.tap_instrumental()
@@ -610,6 +629,11 @@ class LyricsSyncApp:
             self.progress.configure(value=0)
         else:
             self.progress.configure(value=max(0.0, min(fraction, 1.0)) * 100)
+
+    def _worker_idle(self) -> None:
+        self._set_progress(None)
+        self.sync_button.state(["!disabled"])
+        self.translate_button.state(["!disabled"])
 
     def _run_worker(self, target, *args) -> None:
         if self._busy:
@@ -660,7 +684,7 @@ class LyricsSyncApp:
                     if messagebox.askyesno("Update", "Update installiert. Jetzt neu starten?"):
                         self._restart_app()
                 elif kind == "idle":
-                    self._set_progress(None)
+                    self._worker_idle()
         except queue.Empty:
             pass
         playing = self.player.playing
@@ -858,13 +882,28 @@ class LyricsSyncApp:
         if analysis is None:
             analysis = analyze_voice(audio_path)
         lyric_lines = [line for line in lines if not is_instrumental_text(line.text)]
+        instrumental_status = ""
         if words:
             from .align import align_lines
 
             align_lines(lyric_lines, words, analysis.duration)
+            if self.settings.get("instrumental_lines", True):
+                from .align import insert_instrumental_lines
+
+                before = sum(1 for line in lines if is_instrumental_text(line.text))
+                insert_instrumental_lines(lines, words, analysis.duration)
+                added = sum(1 for line in lines if is_instrumental_text(line.text)) - before
+                instrumental_status = (
+                    f" {added} ♪-Zeilen für Instrumentalpassagen eingefügt."
+                    if added
+                    else " Keine neuen Instrumentalpassagen ab 2 Sekunden gefunden."
+                )
         else:
             align_by_voice(lyric_lines, analysis.voice_segments, analysis.duration)
-        self.queue.put(("lines_ready", lines, f"Automatisch synchronisiert ({method}). LRC gespeichert."))
+            if self.settings.get("instrumental_lines", True):
+                instrumental_status = " ♪-Erkennung benötigt Whisper-Wortzeiten."
+        status = f"Automatisch synchronisiert ({method}).{instrumental_status} LRC gespeichert."
+        self.queue.put(("lines_ready", lines, status))
 
     # ------------------------------------------------------------- translation
 
@@ -1304,7 +1343,7 @@ class LyricsSyncApp:
         except PlaybackError as exc:
             self._set_status(str(exc))
         self._set_status(
-            "Sync-Modus: Leertaste = Liedtextzeit · Strg+Leertaste = ♪ einfügen · "
+            "Sync-Modus: Leertaste = Liedtextzeit · Strg+Leertaste oder N = ♪ einfügen · "
             "Rücktaste = Zeile zurück · Pause-Knopf = Pause · Esc = beenden"
         )
 
