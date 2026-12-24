@@ -17,7 +17,7 @@ nicht separat synchronisiert).
   Wort-für-Wort-Transkription (faster-whisper) per Fuzzy-Matching auf die
   Audiodatei ausgerichtet. Ohne Whisper erkennt die App Gesangsabschnitte per
   Sprachaktivitäts-Analyse und verteilt die Zeilen automatisch darauf.
-- **Instrumentalpassagen im manuellen Sync**: **Alt + Leertaste** fügt
+- **Instrumentalpassagen im manuellen Sync**: **Strg + Leertaste** fügt
   hinter der bereits synchronisierten Zeile an der aktuellen Abspielposition
   eine ♪-Zeile ein und wählt die nächste
   Liedtextzeile. Die nächste normale **Leertaste** setzt deren Zeit und
@@ -131,7 +131,7 @@ Für perfekte Ergebnisse von Hand: *Extras → Manuell synchronisieren*
 (F6) oder der Toolbar-Knopf **✋ Manuell syncen**. Die Wiedergabe startet,
 und bei jedem Tastendruck auf die **Leertaste** wird die aktuelle Abspielzeit
 in die ausgewählte Liedtextzeile geschrieben und die nächste Zeile ausgewählt.
-**Alt + Leertaste** fügt stattdessen eine ♪-Zeile für eine
+**Strg + Leertaste** fügt stattdessen eine ♪-Zeile für eine
 Instrumentalpassage hinter der letzten synchronisierten Zeile ein und wählt
 die nächste Liedtextzeile. Deren nächste
 normale Leertaste setzt gleichzeitig das Ende der ♪-Passage.
@@ -160,7 +160,7 @@ Datei-Dialoge öffnen standardmäßig im Ordner *Musik* (bzw. *Music*).
 | `F8` | Übersetzen |
 | `F9` | Auto-Sync |
 | `Leertaste` | Wiedergabe/Pause; im Sync-Modus Liedtextzeit setzen |
-| `Alt+Leertaste` | Im Sync-Modus ♪ für eine Instrumentalpassage einfügen |
+| `Strg+Leertaste` | Im Sync-Modus ♪ für eine Instrumentalpassage einfügen |
 | `Entf` | Zeile löschen |
 
 ## CLI

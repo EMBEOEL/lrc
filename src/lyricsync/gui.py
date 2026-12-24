@@ -561,12 +561,12 @@ class LyricsSyncApp:
         self.root.bind("<F8>", lambda event: self.translate_lines_action())
         self.root.bind("<F9>", lambda event: self.auto_sync())
         self.root.bind("<space>", self._on_space)
-        self.root.bind("<Alt-space>", self._on_alt_space)
+        self.root.bind("<Control-space>", self._on_control_space)
         self.root.bind("<BackSpace>", self._on_backspace)
         self.root.bind("<Escape>", self._on_escape)
         self.root.bind("<Delete>", lambda event: self.delete_line())
         self.tree.bind("<space>", self._on_space)
-        self.tree.bind("<Alt-space>", self._on_alt_space)
+        self.tree.bind("<Control-space>", self._on_control_space)
         self.tree.bind("<BackSpace>", self._on_backspace)
         self.tree.bind("<Escape>", self._on_escape)
 
@@ -580,7 +580,7 @@ class LyricsSyncApp:
         self.toggle_play()
         return "break"
 
-    def _on_alt_space(self, event) -> str | None:
+    def _on_control_space(self, event) -> str | None:
         if not self.tap_mode:
             return None
         self.tap_instrumental()
@@ -1304,7 +1304,7 @@ class LyricsSyncApp:
         except PlaybackError as exc:
             self._set_status(str(exc))
         self._set_status(
-            "Sync-Modus: Leertaste = Liedtextzeit · Alt+Leertaste = ♪ einfügen · "
+            "Sync-Modus: Leertaste = Liedtextzeit · Strg+Leertaste = ♪ einfügen · "
             "Rücktaste = Zeile zurück · Pause-Knopf = Pause · Esc = beenden"
         )
 
