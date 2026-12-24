@@ -5,10 +5,11 @@ import re
 from bisect import bisect_right
 from difflib import SequenceMatcher
 
-from .model import LyricLine, Word
+from .model import INSTRUMENTAL_SYMBOL, LyricLine, Word, is_instrumental_text
 
 _TOKEN = re.compile(r"[a-z0-9äöüßáéíóúàèìòùâêîôûçñ']+")
 MATCH_RATIO = 0.4
+MIN_INSTRUMENTAL_GAP_SECONDS = 2.0
 
 
 def tokenize(text: str) -> list[str]:
@@ -66,6 +67,102 @@ def align_lines(
             line.end = None
 
     _fill_missing(lines, duration)
+    return lines
+
+
+def _word_gaps(
+    words: list[Word], duration: float, min_gap: float
+) -> list[tuple[float, float]]:
+    gaps: list[tuple[float, float]] = []
+    cursor = 0.0
+    for word in sorted(words, key=lambda item: item.start):
+        start = max(0.0, min(word.start, duration))
+        end = max(start, min(word.end, duration))
+        if start > cursor and start - cursor >= min_gap:
+            gaps.append((cursor, start))
+        cursor = max(cursor, end)
+    if duration > cursor and duration - cursor >= min_gap:
+        gaps.append((cursor, duration))
+    return gaps
+
+
+def _subtract_line_intervals(
+    start: float, end: float, lines: list[LyricLine]
+) -> list[tuple[float, float]]:
+    intervals = [(start, end)]
+    for line in lines:
+        if line.start is None:
+            continue
+        line_end = line.end if line.end is not None else line.start
+        if line_end <= line.start:
+            continue
+        remaining: list[tuple[float, float]] = []
+        for interval_start, interval_end in intervals:
+            if line_end <= interval_start or line.start >= interval_end:
+                remaining.append((interval_start, interval_end))
+                continue
+            if interval_start < line.start:
+                remaining.append((interval_start, min(line.start, interval_end)))
+            if line_end < interval_end:
+                remaining.append((max(line_end, interval_start), interval_end))
+        intervals = remaining
+        if not intervals:
+            break
+    return intervals
+
+
+def _overlaps_note(
+    start: float,
+    end: float,
+    notes: list[LyricLine],
+    min_gap: float,
+) -> bool:
+    for note in notes:
+        if note.start is None:
+            continue
+        note_end = note.end if note.end is not None else note.start + min_gap
+        if start < note_end and note.start < end:
+            return True
+    return False
+
+
+def insert_instrumental_lines(
+    lines: list[LyricLine],
+    words: list[Word],
+    duration: float,
+    min_gap: float = MIN_INSTRUMENTAL_GAP_SECONDS,
+) -> list[LyricLine]:
+    if not words or duration <= 0:
+        return lines
+    lyric_lines = [line for line in lines if not is_instrumental_text(line.text)]
+    if not lyric_lines:
+        return lines
+
+    minimum = max(0.01, min_gap)
+    existing_notes = [line for line in lines if is_instrumental_text(line.text)]
+    notes: list[LyricLine] = []
+    for start, end in _word_gaps(words, duration, minimum):
+        for gap_start, gap_end in _subtract_line_intervals(start, end, lyric_lines):
+            if gap_end - gap_start < minimum:
+                continue
+            if _overlaps_note(gap_start, gap_end, existing_notes, minimum):
+                continue
+            note_start = round(gap_start, 2)
+            note_end = round(gap_end, 2)
+            if note_end > note_start:
+                notes.append(
+                    LyricLine(text=INSTRUMENTAL_SYMBOL, start=note_start, end=note_end)
+                )
+
+    if not notes:
+        return lines
+    lines[:] = sorted(
+        [*lines, *notes],
+        key=lambda line: (
+            line.start is None,
+            line.start if line.start is not None else 0.0,
+        ),
+    )
     return lines
 
 

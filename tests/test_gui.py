@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import queue
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -9,8 +11,8 @@ try:
 except ImportError as exc:
     pytest.skip(f"tkinter ist nicht verfügbar: {exc}", allow_module_level=True)
 
-from lyricsync import gui
-from lyricsync.model import LyricLine
+from lyricsync import align, cli, gui
+from lyricsync.model import LyricLine, Word
 
 
 class _Master:
@@ -172,3 +174,89 @@ def test_control_space_does_nothing_outside_tap_mode():
 
     assert app._on_control_space(object()) is None
     assert called == []
+
+
+def test_worker_idle_reenables_action_buttons():
+    app = gui.LyricsSyncApp.__new__(gui.LyricsSyncApp)
+    events = []
+    app._set_progress = lambda value: events.append(("progress", value))
+    app.sync_button = SimpleNamespace(state=lambda state: events.append(("sync", state)))
+    app.translate_button = SimpleNamespace(state=lambda state: events.append(("translate", state)))
+
+    app._worker_idle()
+
+    assert events == [
+        ("progress", None),
+        ("sync", ["!disabled"]),
+        ("translate", ["!disabled"]),
+    ]
+
+
+def _worker_messages(app):
+    messages = []
+    while not app.queue.empty():
+        messages.append(app.queue.get_nowait())
+    return messages
+
+
+def test_sync_worker_adds_word_based_instrumental_lines(monkeypatch):
+    app = gui.LyricsSyncApp.__new__(gui.LyricsSyncApp)
+    app.settings = {"instrumental_lines": True, "whisper_model": "small"}
+    app.analysis = SimpleNamespace(duration=30.0, voice_segments=[])
+    app.queue = queue.Queue()
+    lines = [LyricLine(text="first"), LyricLine(text="second")]
+    words = [
+        Word(start=5.0, end=6.0, text="first"),
+        Word(start=20.0, end=21.0, text="second"),
+    ]
+    monkeypatch.setattr(cli, "transcribe", lambda *args: (words, 30.0))
+
+    def fake_align(lyric_lines, transcribed_words, duration):
+        for line, start, end in zip(lyric_lines, (5.0, 20.0), (6.0, 21.0)):
+            line.start = start
+            line.end = end
+
+    monkeypatch.setattr(align, "align_lines", fake_align)
+
+    app._sync_worker(Path("song.wav"), lines)
+
+    ready = next(message for message in _worker_messages(app) if message[0] == "lines_ready")
+    assert "3 ♪-Zeilen für Instrumentalpassagen eingefügt" in ready[2]
+    assert [(line.text, line.start, line.end) for line in ready[1]] == [
+        ("♪", 0.0, 5.0),
+        ("first", 5.0, 6.0),
+        ("♪", 6.0, 20.0),
+        ("second", 20.0, 21.0),
+        ("♪", 21.0, 30.0),
+    ]
+
+
+def test_sync_worker_reports_missing_whisper_for_instrumental_detection(monkeypatch):
+    app = gui.LyricsSyncApp.__new__(gui.LyricsSyncApp)
+    app.settings = {"instrumental_lines": True, "whisper_model": "small"}
+    app.analysis = SimpleNamespace(duration=30.0, voice_segments=[])
+    app.queue = queue.Queue()
+    lines = [LyricLine(text="first")]
+
+    def no_whisper(*args):
+        raise ImportError
+
+    monkeypatch.setattr(cli, "transcribe", no_whisper)
+    monkeypatch.setattr(gui, "align_by_voice", lambda lines, segments, duration: lines)
+
+    app._sync_worker(Path("song.wav"), lines)
+
+    ready = next(message for message in _worker_messages(app) if message[0] == "lines_ready")
+    assert "♪-Erkennung benötigt Whisper-Wortzeiten" in ready[2]
+
+
+def test_note_key_inserts_only_in_tap_mode():
+    app, _, _ = _make_tap_app([10.0])
+
+    assert app._on_note_key(object()) == "break"
+    assert app.lines[0].text == "♪"
+
+    outside, _, _ = _make_tap_app([10.0])
+    outside.tap_mode = False
+    assert outside._on_note_key(object()) is None
+    assert all(line.text != "♪" for line in outside.lines)
