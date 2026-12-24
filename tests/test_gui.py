@@ -260,3 +260,33 @@ def test_note_key_inserts_only_in_tap_mode():
     outside.tap_mode = False
     assert outside._on_note_key(object()) is None
     assert all(line.text != "♪" for line in outside.lines)
+
+
+def test_space_does_not_toggle_playback_outside_tap_mode():
+    app = gui.LyricsSyncApp.__new__(gui.LyricsSyncApp)
+    app.tap_mode = False
+    called = []
+    app.toggle_play = lambda: called.append(True)
+
+    assert app._on_space(SimpleNamespace(state=0)) is None
+    assert called == []
+
+
+def test_control_space_is_not_handled_as_plain_space():
+    app = gui.LyricsSyncApp.__new__(gui.LyricsSyncApp)
+    app.tap_mode = True
+    called = []
+    app.tap_advance = lambda: called.append(True)
+
+    assert app._on_space(SimpleNamespace(state=gui.CONTROL_MASK)) == "break"
+    assert called == []
+
+
+def test_play_key_toggles_playback():
+    app = gui.LyricsSyncApp.__new__(gui.LyricsSyncApp)
+    app.root = SimpleNamespace(focus_get=lambda: object())
+    called = []
+    app.toggle_play = lambda: called.append(True)
+
+    assert app._on_play_key(object()) == "break"
+    assert called == [True]

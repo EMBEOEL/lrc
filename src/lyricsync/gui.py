@@ -33,6 +33,7 @@ COLOR_VOICE = "#3b3f2a"
 COLOR_MARKER = "#ffb74d"
 COLOR_PLAYHEAD = "#ff5252"
 COLOR_CURRENT = "#26418f"
+CONTROL_MASK = 0x0004
 
 
 def load_settings() -> dict:
@@ -569,6 +570,8 @@ class LyricsSyncApp:
         self.root.bind("<F6>", lambda event: self.toggle_tap_mode())
         self.root.bind("<F8>", lambda event: self.translate_lines_action())
         self.root.bind("<F9>", lambda event: self.auto_sync())
+        self.root.bind("<p>", self._on_play_key)
+        self.root.bind("<P>", self._on_play_key)
         self.root.bind("<space>", self._on_space)
         self.root.bind("<Control-space>", self._on_control_space)
         self.root.bind("<n>", self._on_note_key)
@@ -576,6 +579,8 @@ class LyricsSyncApp:
         self.root.bind("<BackSpace>", self._on_backspace)
         self.root.bind("<Escape>", self._on_escape)
         self.root.bind("<Delete>", lambda event: self.delete_line())
+        self.tree.bind("<p>", self._on_play_key)
+        self.tree.bind("<P>", self._on_play_key)
         self.tree.bind("<space>", self._on_space)
         self.tree.bind("<Control-space>", self._on_control_space)
         self.tree.bind("<n>", self._on_note_key)
@@ -584,9 +589,14 @@ class LyricsSyncApp:
         self.tree.bind("<Escape>", self._on_escape)
 
     def _on_space(self, event) -> str | None:
+        if event.state & CONTROL_MASK:
+            return "break"
         if self.tap_mode:
             self.tap_advance()
             return "break"
+        return None
+
+    def _on_play_key(self, event) -> str | None:
         widget = self.root.focus_get()
         if isinstance(widget, (tk.Entry, tk.Text)):
             return None
@@ -1344,7 +1354,7 @@ class LyricsSyncApp:
             self._set_status(str(exc))
         self._set_status(
             "Sync-Modus: Leertaste = Liedtextzeit · Strg+Leertaste oder N = ♪ einfügen · "
-            "Rücktaste = Zeile zurück · Pause-Knopf = Pause · Esc = beenden"
+            "Rücktaste = Zeile zurück · P/Pause-Knopf = Pause · Esc = beenden"
         )
 
     def _end_tap_mode(self) -> None:

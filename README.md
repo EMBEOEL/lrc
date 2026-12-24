@@ -141,7 +141,7 @@ in die ausgewählte Liedtextzeile geschrieben und die nächste Zeile ausgewählt
 Instrumentalpassage hinter der letzten synchronisierten Zeile ein und wählt
 die nächste Liedtextzeile. Deren nächste
 normale Leertaste setzt gleichzeitig das Ende der ♪-Passage.
-**Rücktaste** springt eine Zeile zurück (zum Korrigieren), der
+**Rücktaste** springt eine Zeile zurück (zum Korrigieren), **P** oder der
 **Pause-Knopf** pausiert, **Esc** beendet den Modus. Änderungen werden
 automatisch gespeichert.
 
@@ -165,7 +165,8 @@ Datei-Dialoge öffnen standardmäßig im Ordner *Musik* (bzw. *Music*).
 | `F6` | Sync-Modus (manuell synchronisieren) |
 | `F8` | Übersetzen |
 | `F9` | Auto-Sync |
-| `Leertaste` | Wiedergabe/Pause; im Sync-Modus Liedtextzeit setzen |
+| `Leertaste` | Im Sync-Modus Liedtextzeit setzen |
+| `P` | Wiedergabe/Pause |
 | `Strg+Leertaste` oder `N` | Im Sync-Modus ♪ für eine Instrumentalpassage einfügen |
 | `Entf` | Zeile löschen |
 
