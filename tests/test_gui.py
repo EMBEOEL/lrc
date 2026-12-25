@@ -176,20 +176,38 @@ def test_control_space_does_nothing_outside_tap_mode():
     assert called == []
 
 
-def test_worker_idle_reenables_action_buttons():
+def test_worker_idle_reenables_translate_button():
     app = gui.LyricsSyncApp.__new__(gui.LyricsSyncApp)
     events = []
     app._set_progress = lambda value: events.append(("progress", value))
-    app.sync_button = SimpleNamespace(state=lambda state: events.append(("sync", state)))
     app.translate_button = SimpleNamespace(state=lambda state: events.append(("translate", state)))
 
     app._worker_idle()
 
     assert events == [
         ("progress", None),
-        ("sync", ["!disabled"]),
         ("translate", ["!disabled"]),
     ]
+
+
+def test_auto_sync_shortcut_is_not_bound():
+    class Recorder:
+        def __init__(self):
+            self.bindings = []
+
+        def bind(self, sequence, handler):
+            self.bindings.append(sequence)
+
+    app = gui.LyricsSyncApp.__new__(gui.LyricsSyncApp)
+    app.root = Recorder()
+    app.tree = Recorder()
+
+    app._bind_keys()
+
+    bindings = app.root.bindings + app.tree.bindings
+    assert "<F9>" not in bindings
+    assert "<F6>" in app.root.bindings
+    assert "<space>" in bindings
 
 
 def _worker_messages(app):
