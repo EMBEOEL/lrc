@@ -138,8 +138,10 @@ def check_for_update(app_root: Path | None = None) -> UpdateInfo:
     remote_sha = get_remote_sha()
     release_tag = get_latest_release_tag()
     local_version = _version_tuple(__version__)
-    remote_pyproject = fetch_remote_version()
-    if not is_newer(remote_pyproject, __version__):
+    remote_version_text = fetch_remote_version()
+    if _version_tuple(remote_version_text or "") is None:
+        remote_version_text = release_tag
+    if not is_newer(remote_version_text, __version__):
         return UpdateInfo(
             available=False,
             detail=(
@@ -149,8 +151,8 @@ def check_for_update(app_root: Path | None = None) -> UpdateInfo:
             remote_sha=remote_sha,
         )
     if release_tag and local_version is not None:
-        remote_version = _version_tuple(release_tag)
-        if remote_version is not None and remote_version > local_version:
+        release_version = _version_tuple(release_tag)
+        if release_version is not None and release_version > local_version:
             return UpdateInfo(
                 available=True,
                 detail=f"Neue Version {release_tag} verfügbar (aktuell: v{__version__}).",

@@ -66,6 +66,18 @@ def test_check_for_update_refuses_downgrade(tmp_path, monkeypatch):
     assert "aktuelle Version" in info.detail
 
 
+def test_check_for_update_uses_release_when_main_version_is_unavailable(tmp_path, monkeypatch):
+    monkeypatch.setattr(updater, "get_remote_sha", lambda: "deadbeef")
+    monkeypatch.setattr(updater, "get_latest_release_tag", lambda: "v99.0.0")
+    monkeypatch.setattr(updater, "fetch_remote_version", lambda: None)
+
+    info = updater.check_for_update(tmp_path)
+
+    assert info.available
+    assert "v99.0.0" in info.detail
+    assert info.remote_sha == "deadbeef"
+
+
 def test_pyproject_compat_version_matches_init():
     import re
     from pathlib import Path
