@@ -325,29 +325,22 @@ class SettingsDialog(tk.Toplevel):
         self.auto_var = tk.BooleanVar(value=settings.get("auto_translate", True))
         ttk.Checkbutton(
             self,
-            text="Englische Songs nach Auto-Sync automatisch übersetzen",
+            text="Englische Songs nach dem Laden automatisch übersetzen",
             variable=self.auto_var,
         ).pack(anchor="w", padx=20, pady=(8, 0))
 
-        self.instrumental_var = tk.BooleanVar(value=settings.get("instrumental_lines", True))
-        ttk.Checkbutton(
-            self,
-            text="Instrumentalpassagen ab 2 Sekunden anhand Whisper-Wortzeiten mit ♪ kennzeichnen",
-            variable=self.instrumental_var,
-        ).pack(anchor="w", padx=20, pady=(8, 0))
+        self.instrumental_lines = settings.get("instrumental_lines", True)
+        self.whisper_model = settings.get("whisper_model", "small")
 
         form = ttk.Frame(self)
         form.pack(fill="x", padx=14, pady=10)
         ttk.Label(form, text="Zielsprache (z. B. de, en, fr):").grid(row=0, column=0, sticky="w", pady=3)
         self.lang_var = tk.StringVar(value=settings.get("target_lang", "de"))
         ttk.Entry(form, textvariable=self.lang_var, width=8).grid(row=0, column=1, sticky="w", padx=8)
-        ttk.Label(form, text="Whisper-Modell (tiny … large-v3):").grid(row=1, column=0, sticky="w", pady=3)
-        self.model_var = tk.StringVar(value=settings.get("whisper_model", "small"))
-        ttk.Entry(form, textvariable=self.model_var, width=8).grid(row=1, column=1, sticky="w", padx=8)
-        ttk.Label(form, text="DeepL API-Key (optional):").grid(row=2, column=0, sticky="w", pady=3)
+        ttk.Label(form, text="DeepL API-Key (optional):").grid(row=1, column=0, sticky="w", pady=3)
         self.deepl_key_var = tk.StringVar(value=settings.get("deepl_api_key", ""))
         ttk.Entry(form, textvariable=self.deepl_key_var, width=24, show="*").grid(
-            row=2, column=1, sticky="w", padx=8
+            row=1, column=1, sticky="w", padx=8
         )
         ttk.Label(
             self,
@@ -377,9 +370,9 @@ class SettingsDialog(tk.Toplevel):
         self.on_save({
             "translation_engine": self.engine_var.get(),
             "auto_translate": self.auto_var.get(),
-            "instrumental_lines": self.instrumental_var.get(),
+            "instrumental_lines": self.instrumental_lines,
             "target_lang": self.lang_var.get().strip().lower() or "de",
-            "whisper_model": self.model_var.get().strip() or "small",
+            "whisper_model": self.whisper_model,
             "deepl_api_key": self.deepl_key_var.get().strip(),
         })
         self.destroy()
@@ -414,7 +407,7 @@ class LyricsSyncApp:
         self._bind_keys()
         self.root.after(100, self._poll)
         self.root.protocol("WM_DELETE_WINDOW", self._on_close)
-        self._set_status("Audio öffnen, dann Songtext laden (online suchen, importieren oder manuell) – danach F9 für Auto-Sync.")
+        self._set_status("Audio öffnen, dann Songtext laden (online suchen, importieren oder manuell) – danach F6 für manuellen Sync.")
 
     def _build_menu(self) -> None:
         menubar = tk.Menu(self.root)
@@ -452,7 +445,6 @@ class LyricsSyncApp:
         tools_menu = tk.Menu(menubar, tearoff=0)
         tools_menu.add_command(label="Manuell synchronisieren (Leertaste)", command=self.toggle_tap_mode, accelerator="F6")
         tools_menu.add_separator()
-        tools_menu.add_command(label="Automatisch synchronisieren", command=self.auto_sync, accelerator="F9")
         tools_menu.add_command(label="Übersetzen (englisch → deutsch)", command=self.translate_lines_action, accelerator="F8")
         tools_menu.add_command(label="Alle Zeilen neu übersetzen…", command=self.retranslate_all)
         tools_menu.add_separator()
@@ -476,8 +468,6 @@ class LyricsSyncApp:
         ttk.Button(bar, text="Songtext suchen", command=self.search_lyrics).pack(side="left", padx=2)
         ttk.Button(bar, text="Text importieren", command=self.import_lyrics).pack(side="left", padx=2)
         ttk.Separator(bar, orient="vertical").pack(side="left", fill="y", padx=6)
-        self.sync_button = ttk.Button(bar, text="▶ Auto-Sync", command=self.auto_sync)
-        self.sync_button.pack(side="left", padx=2)
         self.translate_button = ttk.Button(bar, text="Übersetzen", command=self.translate_lines_action)
         self.translate_button.pack(side="left", padx=2)
         ttk.Button(bar, text="Speichern", command=lambda: self.save_lrc(manual=True)).pack(side="left", padx=2)
@@ -569,7 +559,6 @@ class LyricsSyncApp:
         self.root.bind("<F5>", lambda event: self.tap_time())
         self.root.bind("<F6>", lambda event: self.toggle_tap_mode())
         self.root.bind("<F8>", lambda event: self.translate_lines_action())
-        self.root.bind("<F9>", lambda event: self.auto_sync())
         self.root.bind("<p>", self._on_play_key)
         self.root.bind("<P>", self._on_play_key)
         self.root.bind("<space>", self._on_space)
@@ -642,7 +631,6 @@ class LyricsSyncApp:
 
     def _worker_idle(self) -> None:
         self._set_progress(None)
-        self.sync_button.state(["!disabled"])
         self.translate_button.state(["!disabled"])
 
     def _run_worker(self, target, *args) -> None:
@@ -830,7 +818,7 @@ class LyricsSyncApp:
     def _after_lines_ready(self, lines: list[LyricLine], status: str) -> None:
         self._set_lines(lines, status)
         if not has_timestamps(lines) and self.analysis is not None:
-            self._set_status(status + "  →  Keine Zeitstempel vorhanden: F9 'Auto-Sync' starten.")
+            self._set_status(status + "  →  Keine Zeitstempel vorhanden: F6 'Manuell syncen' starten.")
         self.root.after(300, self._maybe_autotranslate)
 
     def _maybe_autotranslate(self) -> None:
@@ -868,7 +856,6 @@ class LyricsSyncApp:
         if self.audio_path is None:
             messagebox.showwarning("Hinweis", "Zuerst eine Audiodatei öffnen.")
             return
-        self.sync_button.state(["disabled"])
         self._run_worker(self._sync_worker, self.audio_path, list(self.lines))
 
     def _sync_worker(self, audio_path: Path, lines: list[LyricLine]) -> None:
@@ -1165,7 +1152,7 @@ class LyricsSyncApp:
             line.end = None
         self.refresh_table()
         self.draw_waveform()
-        self.mark_dirty("Alle Zeitstempel gelöscht – Auto-Sync möglich.")
+        self.mark_dirty("Alle Zeitstempel gelöscht – manuelle Synchronisation möglich.")
 
     def mark_dirty(self, status: str) -> None:
         self.dirty = True

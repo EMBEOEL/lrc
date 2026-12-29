@@ -2,27 +2,21 @@
 
 Copyright © by eMBeOeL 2026 – unterstützt von Vibe. Alle Rechte vorbehalten.
 
-Eine Python-App, die Audiodateien automatisch mit Liedtexten synchronisiert und
-eine LRC-Datei erzeugt – mit grafischer Oberfläche, Wiedergabe, Wellenform,
-manueller Feinbearbeitung und zeilenweiser Übersetzung. Die übersetzte Zeile
-steht in der LRC-Ausgabe direkt unter der Originalzeile (gleicher Zeitstempel,
-nicht separat synchronisiert).
+Eine Python-App zur manuellen Synchronisation von Audiodateien mit Liedtexten
+und zur Erzeugung einer LRC-Datei – mit grafischer Oberfläche, Wiedergabe,
+Wellenform, manueller Feinbearbeitung und zeilenweiser Übersetzung. Die CLI
+bietet zusätzlich automatische Synchronisation. Die übersetzte Zeile steht in
+der LRC-Ausgabe direkt unter der Originalzeile (gleicher Zeitstempel, nicht
+separat synchronisiert).
 
 ## Features
 
 - **Grafische Oberfläche** (`lyricsync-gui`): Wellenform mit markierten
   Gesangsabschnitten, Abspielkopf, Klick zum Spulen, Zeilentabelle mit
   Start/Ende/Text/Übersetzung.
-- **Automatische Synchronisation**: Liedtext (.txt oder .lrc) wird per
-  Wort-für-Wort-Transkription (faster-whisper) per Fuzzy-Matching auf die
-  Audiodatei ausgerichtet. Ohne Whisper erkennt die App Gesangsabschnitte per
-  Sprachaktivitäts-Analyse und verteilt die Zeilen automatisch darauf.
-- **Instrumentalpassagen automatisch erkennen**: Nach dem Auto-Sync mit
-  Whisper werden Wortlücken ab 2 Sekunden – einschließlich Intro und Outro –
-  mit ♪ gekennzeichnet. Die Funktion ist standardmäßig aktiviert und lässt
-  sich in *Extras → Einstellungen* abschalten. Vorhandene Liedtextzeilen und
-  manuell gesetzte ♪-Zeilen werden nicht überschrieben oder doppelt belegt.
-  Ohne Whisper-Wortzeiten zeigt die App einen entsprechenden Hinweis.
+- **Manuelle Synchronisation**: Der Sync-Modus (F6) setzt mit der Leertaste
+  die aktuelle Abspielzeit in die ausgewählte Liedtextzeile und wählt die
+  nächste Zeile. Tempo, Pause und Zeilenkorrektur bleiben dabei verfügbar.
 - **Instrumentalpassagen im manuellen Sync**: **Strg + Leertaste** oder **N**
   fügt hinter der bereits synchronisierten Zeile an der aktuellen
   Abspielposition eine ♪-Zeile ein und wählt die nächste Liedtextzeile. Die
@@ -33,7 +27,7 @@ nicht separat synchronisiert).
   Zeitstempeln übernommen. Wenn keine Internetverbindung besteht, kann der
   Text manuell eingegeben oder importiert werden.
 - **Zeilenweise Übersetzung**: Englische Zeilen werden automatisch erkannt und
-  übersetzt (Standard: Deutsch) – nach dem Auto-Sync auf Wunsch automatisch.
+  übersetzt (Standard: Deutsch) – nach dem Laden auf Wunsch automatisch.
   Übersetzungs-Engines (wahlweise in *Extras → Einstellungen*): automatisch
   **DeepL**, Mistral/OpenAI (je nach gesetztem API-Key), sonst ein
   kostenloser Web-Dienst (zwei Google-Endpunkte mit MyMemory-Fallback) oder
@@ -103,8 +97,8 @@ Hinweis: `source .venv/bin/activate` muss in jeder neuen Terminalsitzung
 erneut ausgeführt werden, bevor `lyricsync-gui` gestartet wird. Alternativ
 direkt `.venv/bin/lyricsync-gui` aufrufen.
 
-Für maximale Synchronisations-Präzision empfiehlt sich `faster-whisper`
-(ist Standard-Abhängigkeit). Ohne funktionierende Audioausgabe bitte die
+Für die automatische Synchronisation über die CLI ist `faster-whisper`
+Standard-Abhängigkeit. Ohne funktionierende Audioausgabe bitte die
 PortAudio-Installation prüfen (`pip install sounddevice`).
 
 ## GUI starten
@@ -123,13 +117,14 @@ lyricsync gui
 2. **Songtext laden** – über *Datei → Songtext online suchen…* (lrclib.net),
    *Songtext importieren* (.txt/.lrc) oder *manuell hinzufügen*. Ist bereits
    eine `song.lrc` neben der Audiodatei, wird sie automatisch geladen.
-3. **▶ Auto-Sync** (F9) – zeilenweise Zeitstempel werden automatisch
-   erzeugt (Whisper-Wortzeiten, sonst Sprachaktivitäts-Erkennung).
+3. **Manuell synchronisieren** (F6) – im Sync-Modus setzt die Leertaste die
+   aktuelle Abspielzeit in die ausgewählte Liedtextzeile.
 4. **Übersetzen** (F8) – englische Zeilen werden übersetzt und unter der
    jeweiligen Zeile abgelegt (ohne eigene Synchronisation).
 5. **Feinschliff** – Doppelklick bearbeitet eine Zeile, F5 setzt den
    Zeitstempel an die aktuelle Abspielposition, ±0,1 s korrigiert Einzelzeilen,
    *Alle verschieben…* korrigiert einen globalen Offset.
+6. **Speichern** – passiert automatisch; Export als LRC/SRT/TXT im Menü.
 
 ### Manuelle Synchronisation (Sync-Modus)
 
@@ -151,7 +146,6 @@ Die Abspielposition bleibt dabei stets der echten Songzeit zugeordnet, alle
 gesetzten Zeitstempel stimmen also auch bei verlangsamter Wiedergabe.
 
 Datei-Dialoge öffnen standardmäßig im Ordner *Musik* (bzw. *Music*).
-6. **Speichern** – passiert automatisch; Export als LRC/SRT/TXT im Menü.
 
 ### Tastenkürzel
 
@@ -164,7 +158,6 @@ Datei-Dialoge öffnen standardmäßig im Ordner *Musik* (bzw. *Music*).
 | `F5` | Zeit an Abspielposition übernehmen |
 | `F6` | Sync-Modus (manuell synchronisieren) |
 | `F8` | Übersetzen |
-| `F9` | Auto-Sync |
 | `Leertaste` | Im Sync-Modus Liedtextzeit setzen |
 | `P` | Wiedergabe/Pause |
 | `Strg+Leertaste` oder `N` | Im Sync-Modus ♪ für eine Instrumentalpassage einfügen |
