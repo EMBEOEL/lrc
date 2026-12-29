@@ -308,3 +308,33 @@ def test_play_key_toggles_playback():
 
     assert app._on_play_key(object()) == "break"
     assert called == [True]
+
+
+def test_insert_instrumental_line_adds_untimed_note_after_selection():
+    app, selected, _ = _make_tap_app([10.0])
+    app.lines[0].start = 5.0
+    app.lines[0].end = 6.0
+    app.lines[1].start = 20.0
+    app.lines[1].end = 21.0
+
+    app.insert_instrumental_line()
+
+    assert selected[0] == 1
+    assert [(line.text, line.start, line.end) for line in app.lines] == [
+        ("first", 5.0, 6.0),
+        ("♪", None, None),
+        ("second", 20.0, 21.0),
+    ]
+
+
+def test_insert_line_keeps_default_text_and_automatic_start():
+    app, selected, _ = _make_tap_app([10.0])
+    app.lines[0].start = 5.0
+    app.lines[0].end = 6.0
+
+    app.insert_line(after=True)
+
+    assert selected[0] == 1
+    assert app.lines[1].text == "Neue Zeile"
+    assert app.lines[1].start == 7.0
+    assert app.lines[1].end is None

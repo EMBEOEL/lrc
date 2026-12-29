@@ -434,6 +434,7 @@ class LyricsSyncApp:
         edit_menu.add_command(label="Zeit übernehmen (an Abspielposition)", command=self.tap_time, accelerator="F5")
         edit_menu.add_separator()
         edit_menu.add_command(label="Zeile darunter einfügen", command=lambda: self.insert_line(after=True))
+        edit_menu.add_command(label="♪ Zeile darunter einfügen", command=self.insert_instrumental_line)
         edit_menu.add_command(label="Zeile löschen", command=self.delete_line, accelerator="Entf")
         edit_menu.add_command(label="Gesamten Text löschen…", command=self.clear_all_lines)
         edit_menu.add_command(label="Alle Übersetzungen entfernen", command=self.clear_translations)
@@ -1057,19 +1058,27 @@ class LyricsSyncApp:
         self.draw_waveform()
         self.mark_dirty("Zeile bearbeitet.")
 
-    def insert_line(self, after: bool = True) -> None:
+    def insert_line(
+        self,
+        after: bool = True,
+        text: str = "Neue Zeile",
+        automatic_start: bool = True,
+    ) -> None:
         index = self._selected_index()
         if index is None:
             index = len(self.lines) - 1 if self.lines else -1
         position = index + 1 if after else index
-        new_line = LyricLine(text="Neue Zeile")
-        if 0 <= index < len(self.lines) and self.lines[index].start is not None:
+        new_line = LyricLine(text=text)
+        if automatic_start and 0 <= index < len(self.lines) and self.lines[index].start is not None:
             new_line.start = self.lines[index].start + 2.0
         self.lines.insert(position, new_line)
         self.refresh_table()
         self.draw_waveform()
         self._select_index(position)
         self.mark_dirty("Zeile eingefügt.")
+
+    def insert_instrumental_line(self) -> None:
+        self.insert_line(after=True, text=INSTRUMENTAL_SYMBOL, automatic_start=False)
 
     def delete_line(self) -> None:
         index = self._selected_index()

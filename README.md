@@ -132,6 +132,9 @@ Für perfekte Ergebnisse von Hand: *Extras → Manuell synchronisieren*
 (F6) oder der Toolbar-Knopf **✋ Manuell syncen**. Die Wiedergabe startet,
 und bei jedem Tastendruck auf die **Leertaste** wird die aktuelle Abspielzeit
 in die ausgewählte Liedtextzeile geschrieben und die nächste Zeile ausgewählt.
+Über **Bearbeiten → ♪ Zeile darunter einfügen** entsteht direkt eine ♪-Zeile
+ohne automatische Zeitvergabe. Das normale Einfügen erzeugt weiterhin
+„Neue Zeile“.
 **Strg + Leertaste** oder **N** fügt stattdessen eine ♪-Zeile für eine
 Instrumentalpassage hinter der letzten synchronisierten Zeile ein und wählt
 die nächste Liedtextzeile. Deren nächste
